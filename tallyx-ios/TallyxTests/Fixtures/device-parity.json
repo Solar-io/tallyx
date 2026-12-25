@@ -1,0 +1,4768 @@
+{
+ "generatedBy": "scripts/gen-device-parity.ts (real web functions; do not edit by hand)",
+ "nextDueDate": [
+  {
+   "name": "daily 1, due-relative",
+   "tz": "America/Toronto",
+   "due": "2099-03-07",
+   "completedAt": "2099-03-07T17:00:00.000Z",
+   "pattern": {
+    "pattern": "daily",
+    "interval": 1
+   },
+   "now": null,
+   "expected": "2099-03-08"
+  },
+  {
+   "name": "daily across the spring-forward night",
+   "tz": "America/Toronto",
+   "due": "2099-03-08",
+   "completedAt": "2099-03-09T03:30:00.000Z",
+   "pattern": {
+    "pattern": "daily",
+    "interval": 1
+   },
+   "now": null,
+   "expected": "2099-03-09"
+  },
+  {
+   "name": "daily across the fall-back night",
+   "tz": "America/Toronto",
+   "due": "2099-10-31",
+   "completedAt": "2099-11-01T03:45:00.000Z",
+   "pattern": {
+    "pattern": "daily",
+    "interval": 2
+   },
+   "now": null,
+   "expected": "2099-11-02"
+  },
+  {
+   "name": "daily completion-relative, late night",
+   "tz": "America/Toronto",
+   "due": "2099-05-01",
+   "completedAt": "2099-05-10T03:59:00.000Z",
+   "pattern": {
+    "pattern": "daily",
+    "interval": 3,
+    "baseOnCompletion": true
+   },
+   "now": null,
+   "expected": "2099-05-12"
+  },
+  {
+   "name": "no due date uses the completion day",
+   "tz": "America/Toronto",
+   "due": null,
+   "completedAt": "2099-06-15T12:05:00.000Z",
+   "pattern": {
+    "pattern": "daily",
+    "interval": 1
+   },
+   "now": null,
+   "expected": "2099-06-16"
+  },
+  {
+   "name": "weekly, same weekday",
+   "tz": "America/Toronto",
+   "due": "2099-02-04",
+   "completedAt": "2099-02-04T17:00:00.000Z",
+   "pattern": {
+    "pattern": "weekly",
+    "interval": 2
+   },
+   "now": null,
+   "expected": "2099-02-18"
+  },
+  {
+   "name": "weekly Mon/Wed/Fri from a Wednesday",
+   "tz": "America/Toronto",
+   "due": "2099-02-04",
+   "completedAt": "2099-02-04T17:00:00.000Z",
+   "pattern": {
+    "pattern": "weekly",
+    "interval": 1,
+    "weekDays": [
+     1,
+     3,
+     5
+    ]
+   },
+   "now": null,
+   "expected": "2099-02-06"
+  },
+  {
+   "name": "weekly weekDays wrap, interval 2",
+   "tz": "America/Toronto",
+   "due": "2099-02-06",
+   "completedAt": "2099-02-06T17:00:00.000Z",
+   "pattern": {
+    "pattern": "weekly",
+    "interval": 2,
+    "weekDays": [
+     1
+    ]
+   },
+   "now": null,
+   "expected": "2099-02-16"
+  },
+  {
+   "name": "weekly weekDays unsorted with Sunday",
+   "tz": "America/Toronto",
+   "due": "2099-02-07",
+   "completedAt": "2099-02-07T17:00:00.000Z",
+   "pattern": {
+    "pattern": "weekly",
+    "interval": 1,
+    "weekDays": [
+     6,
+     0,
+     2
+    ]
+   },
+   "now": null,
+   "expected": "2099-02-08"
+  },
+  {
+   "name": "monthly clamps Jan 31 to Feb 28",
+   "tz": "America/Toronto",
+   "due": "2099-01-31",
+   "completedAt": "2099-01-31T17:00:00.000Z",
+   "pattern": {
+    "pattern": "monthly",
+    "interval": 1
+   },
+   "now": null,
+   "expected": "2099-02-28"
+  },
+  {
+   "name": "monthly clamps Jan 31 to Feb 29 in a leap year",
+   "tz": "America/Toronto",
+   "due": "2096-01-31",
+   "completedAt": "2096-01-31T17:00:00.000Z",
+   "pattern": {
+    "pattern": "monthly",
+    "interval": 1
+   },
+   "now": null,
+   "expected": "2096-02-29"
+  },
+  {
+   "name": "monthly on the 31st",
+   "tz": "America/Toronto",
+   "due": "2099-01-15",
+   "completedAt": "2099-01-15T17:00:00.000Z",
+   "pattern": {
+    "pattern": "monthly",
+    "interval": 1,
+    "monthDay": 31
+   },
+   "now": null,
+   "expected": "2099-02-28"
+  },
+  {
+   "name": "monthly on the 15th, interval 3",
+   "tz": "America/Toronto",
+   "due": "2099-01-31",
+   "completedAt": "2099-01-31T17:00:00.000Z",
+   "pattern": {
+    "pattern": "monthly",
+    "interval": 3,
+    "monthDay": 15
+   },
+   "now": null,
+   "expected": "2099-04-15"
+  },
+  {
+   "name": "monthly on the last day",
+   "tz": "America/Toronto",
+   "due": "2099-01-15",
+   "completedAt": "2099-01-15T17:00:00.000Z",
+   "pattern": {
+    "pattern": "monthly",
+    "interval": 1,
+    "monthDay": "last"
+   },
+   "now": null,
+   "expected": "2099-02-28"
+  },
+  {
+   "name": "monthly last day, completion-relative at night",
+   "tz": "America/Toronto",
+   "due": "2099-01-15",
+   "completedAt": "2099-05-01T03:30:00.000Z",
+   "pattern": {
+    "pattern": "monthly",
+    "interval": 1,
+    "monthDay": "last",
+    "baseOnCompletion": true
+   },
+   "now": null,
+   "expected": "2099-05-31"
+  },
+  {
+   "name": "yearly from Feb 29",
+   "tz": "America/Toronto",
+   "due": "2096-02-29",
+   "completedAt": "2096-02-29T17:00:00.000Z",
+   "pattern": {
+    "pattern": "yearly",
+    "interval": 1
+   },
+   "now": null,
+   "expected": "2097-02-28"
+  },
+  {
+   "name": "yearly interval 4",
+   "tz": "America/Toronto",
+   "due": "2096-02-29",
+   "completedAt": "2096-02-29T17:00:00.000Z",
+   "pattern": {
+    "pattern": "yearly",
+    "interval": 4
+   },
+   "now": null,
+   "expected": "2100-02-28"
+  },
+  {
+   "name": "end date passed by completion (instant compare, completed that afternoon)",
+   "tz": "America/Toronto",
+   "due": "2099-03-01",
+   "completedAt": "2099-03-01T20:00:00.000Z",
+   "pattern": {
+    "pattern": "daily",
+    "interval": 1,
+    "endDate": "2099-03-01"
+   },
+   "now": null,
+   "expected": null
+  },
+  {
+   "name": "end date: next date beyond it",
+   "tz": "America/Toronto",
+   "due": "2099-03-01",
+   "completedAt": "2099-02-20T17:00:00.000Z",
+   "pattern": {
+    "pattern": "daily",
+    "interval": 5,
+    "endDate": "2099-03-03"
+   },
+   "now": null,
+   "expected": null
+  },
+  {
+   "name": "end date: next date exactly on it, due-relative",
+   "tz": "America/Toronto",
+   "due": "2099-03-01",
+   "completedAt": "2099-02-20T05:00:00.000Z",
+   "pattern": {
+    "pattern": "daily",
+    "interval": 2,
+    "endDate": "2099-03-03"
+   },
+   "now": null,
+   "expected": "2099-03-03"
+  },
+  {
+   "name": "end date: completion-relative keeps its time of day, so it passes the end",
+   "tz": "America/Toronto",
+   "due": "2099-03-01",
+   "completedAt": "2099-03-01T15:00:00.000Z",
+   "pattern": {
+    "pattern": "daily",
+    "interval": 2,
+    "endDate": "2099-03-03",
+    "baseOnCompletion": true
+   },
+   "now": null,
+   "expected": null
+  },
+  {
+   "name": "unknown pattern",
+   "tz": "America/Toronto",
+   "due": "2099-03-01",
+   "completedAt": "2099-03-01T17:00:00.000Z",
+   "pattern": {
+    "pattern": "hourly",
+    "interval": 1
+   },
+   "now": null,
+   "expected": null
+  },
+  {
+   "name": "in the past: daily catches up to today",
+   "tz": "America/Toronto",
+   "due": "2026-01-01",
+   "completedAt": "2026-11-19T14:00:00.000Z",
+   "pattern": {
+    "pattern": "daily",
+    "interval": 7
+   },
+   "now": "2026-11-19T15:00:00.000Z",
+   "expected": "2026-11-19"
+  },
+  {
+   "name": "in the past: weekly weekDays catches up",
+   "tz": "America/Toronto",
+   "due": "2026-10-01",
+   "completedAt": "2026-11-19T14:00:00.000Z",
+   "pattern": {
+    "pattern": "weekly",
+    "interval": 1,
+    "weekDays": [
+     2,
+     4
+    ]
+   },
+   "now": "2026-11-19T15:00:00.000Z",
+   "expected": "2026-11-19"
+  },
+  {
+   "name": "in the past: monthly on the 31st catches up",
+   "tz": "America/Toronto",
+   "due": "2026-01-31",
+   "completedAt": "2026-11-19T14:00:00.000Z",
+   "pattern": {
+    "pattern": "monthly",
+    "interval": 1,
+    "monthDay": 31
+   },
+   "now": "2026-11-19T15:00:00.000Z",
+   "expected": "2026-11-30"
+  },
+  {
+   "name": "in the past: catching up beyond the end date",
+   "tz": "America/Toronto",
+   "due": "2026-01-01",
+   "completedAt": "2026-01-01T17:00:00.000Z",
+   "pattern": {
+    "pattern": "daily",
+    "interval": 30,
+    "endDate": "2026-06-01"
+   },
+   "now": "2026-11-19T15:00:00.000Z",
+   "expected": null
+  },
+  {
+   "name": "daily 1, due-relative",
+   "tz": "Europe/London",
+   "due": "2099-03-07",
+   "completedAt": "2099-03-07T12:00:00.000Z",
+   "pattern": {
+    "pattern": "daily",
+    "interval": 1
+   },
+   "now": null,
+   "expected": "2099-03-08"
+  },
+  {
+   "name": "daily across the spring-forward night",
+   "tz": "Europe/London",
+   "due": "2099-03-08",
+   "completedAt": "2099-03-08T23:30:00.000Z",
+   "pattern": {
+    "pattern": "daily",
+    "interval": 1
+   },
+   "now": null,
+   "expected": "2099-03-09"
+  },
+  {
+   "name": "daily across the fall-back night",
+   "tz": "Europe/London",
+   "due": "2099-10-31",
+   "completedAt": "2099-10-31T23:45:00.000Z",
+   "pattern": {
+    "pattern": "daily",
+    "interval": 2
+   },
+   "now": null,
+   "expected": "2099-11-02"
+  },
+  {
+   "name": "daily completion-relative, late night",
+   "tz": "Europe/London",
+   "due": "2099-05-01",
+   "completedAt": "2099-05-09T22:59:00.000Z",
+   "pattern": {
+    "pattern": "daily",
+    "interval": 3,
+    "baseOnCompletion": true
+   },
+   "now": null,
+   "expected": "2099-05-12"
+  },
+  {
+   "name": "no due date uses the completion day",
+   "tz": "Europe/London",
+   "due": null,
+   "completedAt": "2099-06-15T07:05:00.000Z",
+   "pattern": {
+    "pattern": "daily",
+    "interval": 1
+   },
+   "now": null,
+   "expected": "2099-06-16"
+  },
+  {
+   "name": "weekly, same weekday",
+   "tz": "Europe/London",
+   "due": "2099-02-04",
+   "completedAt": "2099-02-04T12:00:00.000Z",
+   "pattern": {
+    "pattern": "weekly",
+    "interval": 2
+   },
+   "now": null,
+   "expected": "2099-02-18"
+  },
+  {
+   "name": "weekly Mon/Wed/Fri from a Wednesday",
+   "tz": "Europe/London",
+   "due": "2099-02-04",
+   "completedAt": "2099-02-04T12:00:00.000Z",
+   "pattern": {
+    "pattern": "weekly",
+    "interval": 1,
+    "weekDays": [
+     1,
+     3,
+     5
+    ]
+   },
+   "now": null,
+   "expected": "2099-02-06"
+  },
+  {
+   "name": "weekly weekDays wrap, interval 2",
+   "tz": "Europe/London",
+   "due": "2099-02-06",
+   "completedAt": "2099-02-06T12:00:00.000Z",
+   "pattern": {
+    "pattern": "weekly",
+    "interval": 2,
+    "weekDays": [
+     1
+    ]
+   },
+   "now": null,
+   "expected": "2099-02-16"
+  },
+  {
+   "name": "weekly weekDays unsorted with Sunday",
+   "tz": "Europe/London",
+   "due": "2099-02-07",
+   "completedAt": "2099-02-07T12:00:00.000Z",
+   "pattern": {
+    "pattern": "weekly",
+    "interval": 1,
+    "weekDays": [
+     6,
+     0,
+     2
+    ]
+   },
+   "now": null,
+   "expected": "2099-02-08"
+  },
+  {
+   "name": "monthly clamps Jan 31 to Feb 28",
+   "tz": "Europe/London",
+   "due": "2099-01-31",
+   "completedAt": "2099-01-31T12:00:00.000Z",
+   "pattern": {
+    "pattern": "monthly",
+    "interval": 1
+   },
+   "now": null,
+   "expected": "2099-02-28"
+  },
+  {
+   "name": "monthly clamps Jan 31 to Feb 29 in a leap year",
+   "tz": "Europe/London",
+   "due": "2096-01-31",
+   "completedAt": "2096-01-31T12:00:00.000Z",
+   "pattern": {
+    "pattern": "monthly",
+    "interval": 1
+   },
+   "now": null,
+   "expected": "2096-02-29"
+  },
+  {
+   "name": "monthly on the 31st",
+   "tz": "Europe/London",
+   "due": "2099-01-15",
+   "completedAt": "2099-01-15T12:00:00.000Z",
+   "pattern": {
+    "pattern": "monthly",
+    "interval": 1,
+    "monthDay": 31
+   },
+   "now": null,
+   "expected": "2099-02-28"
+  },
+  {
+   "name": "monthly on the 15th, interval 3",
+   "tz": "Europe/London",
+   "due": "2099-01-31",
+   "completedAt": "2099-01-31T12:00:00.000Z",
+   "pattern": {
+    "pattern": "monthly",
+    "interval": 3,
+    "monthDay": 15
+   },
+   "now": null,
+   "expected": "2099-04-15"
+  },
+  {
+   "name": "monthly on the last day",
+   "tz": "Europe/London",
+   "due": "2099-01-15",
+   "completedAt": "2099-01-15T12:00:00.000Z",
+   "pattern": {
+    "pattern": "monthly",
+    "interval": 1,
+    "monthDay": "last"
+   },
+   "now": null,
+   "expected": "2099-02-28"
+  },
+  {
+   "name": "monthly last day, completion-relative at night",
+   "tz": "Europe/London",
+   "due": "2099-01-15",
+   "completedAt": "2099-04-30T22:30:00.000Z",
+   "pattern": {
+    "pattern": "monthly",
+    "interval": 1,
+    "monthDay": "last",
+    "baseOnCompletion": true
+   },
+   "now": null,
+   "expected": "2099-05-31"
+  },
+  {
+   "name": "yearly from Feb 29",
+   "tz": "Europe/London",
+   "due": "2096-02-29",
+   "completedAt": "2096-02-29T12:00:00.000Z",
+   "pattern": {
+    "pattern": "yearly",
+    "interval": 1
+   },
+   "now": null,
+   "expected": "2097-02-28"
+  },
+  {
+   "name": "yearly interval 4",
+   "tz": "Europe/London",
+   "due": "2096-02-29",
+   "completedAt": "2096-02-29T12:00:00.000Z",
+   "pattern": {
+    "pattern": "yearly",
+    "interval": 4
+   },
+   "now": null,
+   "expected": "2100-02-28"
+  },
+  {
+   "name": "end date passed by completion (instant compare, completed that afternoon)",
+   "tz": "Europe/London",
+   "due": "2099-03-01",
+   "completedAt": "2099-03-01T15:00:00.000Z",
+   "pattern": {
+    "pattern": "daily",
+    "interval": 1,
+    "endDate": "2099-03-01"
+   },
+   "now": null,
+   "expected": null
+  },
+  {
+   "name": "end date: next date beyond it",
+   "tz": "Europe/London",
+   "due": "2099-03-01",
+   "completedAt": "2099-02-20T12:00:00.000Z",
+   "pattern": {
+    "pattern": "daily",
+    "interval": 5,
+    "endDate": "2099-03-03"
+   },
+   "now": null,
+   "expected": null
+  },
+  {
+   "name": "end date: next date exactly on it, due-relative",
+   "tz": "Europe/London",
+   "due": "2099-03-01",
+   "completedAt": "2099-02-20T00:00:00.000Z",
+   "pattern": {
+    "pattern": "daily",
+    "interval": 2,
+    "endDate": "2099-03-03"
+   },
+   "now": null,
+   "expected": "2099-03-03"
+  },
+  {
+   "name": "end date: completion-relative keeps its time of day, so it passes the end",
+   "tz": "Europe/London",
+   "due": "2099-03-01",
+   "completedAt": "2099-03-01T10:00:00.000Z",
+   "pattern": {
+    "pattern": "daily",
+    "interval": 2,
+    "endDate": "2099-03-03",
+    "baseOnCompletion": true
+   },
+   "now": null,
+   "expected": null
+  },
+  {
+   "name": "unknown pattern",
+   "tz": "Europe/London",
+   "due": "2099-03-01",
+   "completedAt": "2099-03-01T12:00:00.000Z",
+   "pattern": {
+    "pattern": "hourly",
+    "interval": 1
+   },
+   "now": null,
+   "expected": null
+  },
+  {
+   "name": "in the past: daily catches up to today",
+   "tz": "Europe/London",
+   "due": "2026-01-01",
+   "completedAt": "2026-11-19T09:00:00.000Z",
+   "pattern": {
+    "pattern": "daily",
+    "interval": 7
+   },
+   "now": "2026-11-19T15:00:00.000Z",
+   "expected": "2026-11-19"
+  },
+  {
+   "name": "in the past: weekly weekDays catches up",
+   "tz": "Europe/London",
+   "due": "2026-10-01",
+   "completedAt": "2026-11-19T09:00:00.000Z",
+   "pattern": {
+    "pattern": "weekly",
+    "interval": 1,
+    "weekDays": [
+     2,
+     4
+    ]
+   },
+   "now": "2026-11-19T15:00:00.000Z",
+   "expected": "2026-11-19"
+  },
+  {
+   "name": "in the past: monthly on the 31st catches up",
+   "tz": "Europe/London",
+   "due": "2026-01-31",
+   "completedAt": "2026-11-19T09:00:00.000Z",
+   "pattern": {
+    "pattern": "monthly",
+    "interval": 1,
+    "monthDay": 31
+   },
+   "now": "2026-11-19T15:00:00.000Z",
+   "expected": "2026-11-30"
+  },
+  {
+   "name": "in the past: catching up beyond the end date",
+   "tz": "Europe/London",
+   "due": "2026-01-01",
+   "completedAt": "2026-01-01T12:00:00.000Z",
+   "pattern": {
+    "pattern": "daily",
+    "interval": 30,
+    "endDate": "2026-06-01"
+   },
+   "now": "2026-11-19T15:00:00.000Z",
+   "expected": null
+  }
+ ],
+ "successorId": [
+  {
+   "seriesId": "ser_abc",
+   "nextDueDate": "2099-03-08",
+   "expected": "occ_jjhgupk2n42ndyldqm4yfuki"
+  },
+  {
+   "seriesId": "ser_abc",
+   "nextDueDate": "2099-03-09",
+   "expected": "occ_fkyrgawp6pnpkzppu6y4f2mx"
+  },
+  {
+   "seriesId": "ser_x1y2z3",
+   "nextDueDate": "2099-12-31",
+   "expected": "occ_42dvm7w2gn2d5vexd2wx25hi"
+  },
+  {
+   "seriesId": "ser_cl9k2m3n4p5q6r7s8t9u0v1w",
+   "nextDueDate": "2100-02-28",
+   "expected": "occ_sydmtzqcdze6ojbtacswzrbv"
+  },
+  {
+   "seriesId": "",
+   "nextDueDate": "2099-01-01",
+   "expected": "occ_46kwgxhyj5hs4brkrmmytlfb"
+  },
+  {
+   "seriesId": "ser_üñí",
+   "nextDueDate": "2099-01-01",
+   "expected": "occ_7efk7wxahcson7pkgkscyjzw"
+  }
+ ],
+ "decide": [
+  {
+   "name": "reminder keeps its offset and wall-clock time",
+   "tz": "America/Toronto",
+   "completedAt": "2099-03-07T17:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-07",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-06T14:00:00.000Z"
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-07",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-03-08",
+    "id": "occ_jjhgupk2n42ndyldqm4yfuki",
+    "fields": {
+     "title": "Water plants",
+     "notes": null,
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-03-08",
+     "dueTime": "09:30",
+     "reminderAt": "2099-03-07T14:00:00.000Z",
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "daily",
+      "interval": 1
+     },
+     "seriesId": "ser_abc"
+    }
+   }
+  },
+  {
+   "name": "reminder with no due date lands on the next date",
+   "tz": "America/Toronto",
+   "completedAt": "2099-03-08T16:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": null,
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-08T17:45:00.000Z"
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": null,
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-03-09",
+    "id": "occ_fkyrgawp6pnpkzppu6y4f2mx",
+    "fields": {
+     "title": "Water plants",
+     "notes": null,
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-03-09",
+     "dueTime": "09:30",
+     "reminderAt": "2099-03-09T17:45:00.000Z",
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "daily",
+      "interval": 1
+     },
+     "seriesId": "ser_abc"
+    }
+   }
+  },
+  {
+   "name": "spawns the next day",
+   "tz": "America/Toronto",
+   "completedAt": "2099-03-09T01:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-03-09",
+    "id": "occ_fkyrgawp6pnpkzppu6y4f2mx",
+    "fields": {
+     "title": "Water plants",
+     "notes": null,
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-03-09",
+     "dueTime": "09:30",
+     "reminderAt": null,
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "daily",
+      "interval": 1
+     },
+     "seriesId": "ser_abc"
+    }
+   }
+  },
+  {
+   "name": "spawns across the spring-forward night",
+   "tz": "America/Toronto",
+   "completedAt": "2099-03-08T04:30:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-07",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-07",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-03-08",
+    "id": "occ_jjhgupk2n42ndyldqm4yfuki",
+    "fields": {
+     "title": "Water plants",
+     "notes": null,
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-03-08",
+     "dueTime": "09:30",
+     "reminderAt": null,
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "daily",
+      "interval": 1
+     },
+     "seriesId": "ser_abc"
+    }
+   }
+  },
+  {
+   "name": "notes object is carried over",
+   "tz": "America/Toronto",
+   "completedAt": "2099-03-08T16:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": {
+     "root": {
+      "type": "root",
+      "children": []
+     }
+    },
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-03-09",
+    "id": "occ_fkyrgawp6pnpkzppu6y4f2mx",
+    "fields": {
+     "title": "Water plants",
+     "notes": {
+      "root": {
+       "type": "root",
+       "children": []
+      }
+     },
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-03-09",
+     "dueTime": "09:30",
+     "reminderAt": null,
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "daily",
+      "interval": 1
+     },
+     "seriesId": "ser_abc"
+    }
+   }
+  },
+  {
+   "name": "no recurrence",
+   "tz": "America/Toronto",
+   "completedAt": "2099-03-08T16:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": null,
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": false,
+    "reason": "no_recurrence",
+    "nextDueDate": null
+   }
+  },
+  {
+   "name": "series ended",
+   "tz": "America/Toronto",
+   "completedAt": "2099-03-08T16:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": "2099-03-01T00:00:00.000Z"
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": false,
+    "reason": "series_ended",
+    "nextDueDate": null
+   }
+  },
+  {
+   "name": "end date passed",
+   "tz": "America/Toronto",
+   "completedAt": "2099-03-08T19:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1,
+     "endDate": "2099-03-08"
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": false,
+    "reason": "end_date_passed",
+    "nextDueDate": null
+   }
+  },
+  {
+   "name": "no next date (unknown pattern)",
+   "tz": "America/Toronto",
+   "completedAt": "2099-03-08T16:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "hourly",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": false,
+    "reason": "no_next_date",
+    "nextDueDate": null
+   }
+  },
+  {
+   "name": "an older copy is still open",
+   "tz": "America/Toronto",
+   "completedAt": "2099-03-08T16:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    },
+    {
+     "id": "task_old",
+     "dueDate": "2099-03-01",
+     "isCompleted": false,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": false,
+    "reason": "has_open_instance",
+    "nextDueDate": "2099-03-09"
+   }
+  },
+  {
+   "name": "an archived open copy does not block",
+   "tz": "America/Toronto",
+   "completedAt": "2099-03-08T16:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    },
+    {
+     "id": "task_old",
+     "dueDate": "2099-03-01",
+     "isCompleted": false,
+     "isArchived": true
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-03-09",
+    "id": "occ_fkyrgawp6pnpkzppu6y4f2mx",
+    "fields": {
+     "title": "Water plants",
+     "notes": null,
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-03-09",
+     "dueTime": "09:30",
+     "reminderAt": null,
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "daily",
+      "interval": 1
+     },
+     "seriesId": "ser_abc"
+    }
+   }
+  },
+  {
+   "name": "an archived copy on the next date does not block",
+   "tz": "America/Toronto",
+   "completedAt": "2099-03-08T16:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    },
+    {
+     "id": "task_arch",
+     "dueDate": "2099-03-09",
+     "isCompleted": false,
+     "isArchived": true
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-03-09",
+    "id": "occ_fkyrgawp6pnpkzppu6y4f2mx",
+    "fields": {
+     "title": "Water plants",
+     "notes": null,
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-03-09",
+     "dueTime": "09:30",
+     "reminderAt": null,
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "daily",
+      "interval": 1
+     },
+     "seriesId": "ser_abc"
+    }
+   }
+  },
+  {
+   "name": "steps over a completed copy on the next date",
+   "tz": "America/Toronto",
+   "completedAt": "2099-03-08T16:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    },
+    {
+     "id": "task_b",
+     "dueDate": "2099-03-09",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-03-10",
+    "id": "occ_3ikfwae7usulxoacr75xhszg",
+    "fields": {
+     "title": "Water plants",
+     "notes": null,
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-03-10",
+     "dueTime": "09:30",
+     "reminderAt": null,
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "daily",
+      "interval": 1
+     },
+     "seriesId": "ser_abc"
+    }
+   }
+  },
+  {
+   "name": "steps over three completed copies",
+   "tz": "America/Toronto",
+   "completedAt": "2099-03-08T16:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "weekly",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    },
+    {
+     "id": "b",
+     "dueDate": "2099-03-15",
+     "isCompleted": true,
+     "isArchived": false
+    },
+    {
+     "id": "c",
+     "dueDate": "2099-03-22",
+     "isCompleted": true,
+     "isArchived": false
+    },
+    {
+     "id": "d",
+     "dueDate": "2099-03-29",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-04-05",
+    "id": "occ_5kjrt2o5d2yajjmb52ai2anm",
+    "fields": {
+     "title": "Water plants",
+     "notes": null,
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-04-05",
+     "dueTime": "09:30",
+     "reminderAt": null,
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "weekly",
+      "interval": 1
+     },
+     "seriesId": "ser_abc"
+    }
+   }
+  },
+  {
+   "name": "completion-relative: completed copy on the next date means exists",
+   "tz": "America/Toronto",
+   "completedAt": "2099-03-08T16:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1,
+     "baseOnCompletion": true
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    },
+    {
+     "id": "task_b",
+     "dueDate": "2099-03-09",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": false,
+    "reason": "exists",
+    "nextDueDate": "2099-03-09"
+   }
+  },
+  {
+   "name": "legacy row (no series id) spawns without an id",
+   "tz": "America/Toronto",
+   "completedAt": "2099-03-08T16:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": null,
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-03-09",
+    "id": null,
+    "fields": {
+     "title": "Water plants",
+     "notes": null,
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-03-09",
+     "dueTime": "09:30",
+     "reminderAt": null,
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "daily",
+      "interval": 1
+     },
+     "seriesId": null
+    }
+   }
+  },
+  {
+   "name": "legacy row: any row on the next date is a guard",
+   "tz": "America/Toronto",
+   "completedAt": "2099-03-08T16:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": null,
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    },
+    {
+     "id": "task_b",
+     "dueDate": "2099-03-09",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": false,
+    "reason": "legacy_guard",
+    "nextDueDate": "2099-03-09"
+   }
+  },
+  {
+   "name": "weekly with weekDays",
+   "tz": "America/Toronto",
+   "completedAt": "2099-03-06T17:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-06",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "weekly",
+     "interval": 1,
+     "weekDays": [
+      1,
+      3,
+      5
+     ]
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-06",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-03-09",
+    "id": "occ_fkyrgawp6pnpkzppu6y4f2mx",
+    "fields": {
+     "title": "Water plants",
+     "notes": null,
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-03-09",
+     "dueTime": "09:30",
+     "reminderAt": null,
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "weekly",
+      "interval": 1,
+      "weekDays": [
+       1,
+       3,
+       5
+      ]
+     },
+     "seriesId": "ser_abc"
+    }
+   }
+  },
+  {
+   "name": "monthly on the last day",
+   "tz": "America/Toronto",
+   "completedAt": "2099-01-31T17:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-01-31",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "monthly",
+     "interval": 1,
+     "monthDay": "last"
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-01-31",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-02-28",
+    "id": "occ_vj2yynh2xgizzdja53pcwo57",
+    "fields": {
+     "title": "Water plants",
+     "notes": null,
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-02-28",
+     "dueTime": "09:30",
+     "reminderAt": null,
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "monthly",
+      "interval": 1,
+      "monthDay": "last"
+     },
+     "seriesId": "ser_abc"
+    }
+   }
+  },
+  {
+   "name": "reminder keeps its offset and wall-clock time",
+   "tz": "Europe/London",
+   "completedAt": "2099-03-07T12:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-07",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-06T14:00:00.000Z"
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-07",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-03-08",
+    "id": "occ_jjhgupk2n42ndyldqm4yfuki",
+    "fields": {
+     "title": "Water plants",
+     "notes": null,
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-03-08",
+     "dueTime": "09:30",
+     "reminderAt": "2099-03-07T14:00:00.000Z",
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "daily",
+      "interval": 1
+     },
+     "seriesId": "ser_abc"
+    }
+   }
+  },
+  {
+   "name": "reminder with no due date lands on the next date",
+   "tz": "Europe/London",
+   "completedAt": "2099-03-08T12:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": null,
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-08T17:45:00.000Z"
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": null,
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-03-09",
+    "id": "occ_fkyrgawp6pnpkzppu6y4f2mx",
+    "fields": {
+     "title": "Water plants",
+     "notes": null,
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-03-09",
+     "dueTime": "09:30",
+     "reminderAt": "2099-03-09T17:45:00.000Z",
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "daily",
+      "interval": 1
+     },
+     "seriesId": "ser_abc"
+    }
+   }
+  },
+  {
+   "name": "spawns the next day",
+   "tz": "Europe/London",
+   "completedAt": "2099-03-08T21:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-03-09",
+    "id": "occ_fkyrgawp6pnpkzppu6y4f2mx",
+    "fields": {
+     "title": "Water plants",
+     "notes": null,
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-03-09",
+     "dueTime": "09:30",
+     "reminderAt": null,
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "daily",
+      "interval": 1
+     },
+     "seriesId": "ser_abc"
+    }
+   }
+  },
+  {
+   "name": "spawns across the spring-forward night",
+   "tz": "Europe/London",
+   "completedAt": "2099-03-07T23:30:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-07",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-07",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-03-08",
+    "id": "occ_jjhgupk2n42ndyldqm4yfuki",
+    "fields": {
+     "title": "Water plants",
+     "notes": null,
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-03-08",
+     "dueTime": "09:30",
+     "reminderAt": null,
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "daily",
+      "interval": 1
+     },
+     "seriesId": "ser_abc"
+    }
+   }
+  },
+  {
+   "name": "notes object is carried over",
+   "tz": "Europe/London",
+   "completedAt": "2099-03-08T12:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": {
+     "root": {
+      "type": "root",
+      "children": []
+     }
+    },
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-03-09",
+    "id": "occ_fkyrgawp6pnpkzppu6y4f2mx",
+    "fields": {
+     "title": "Water plants",
+     "notes": {
+      "root": {
+       "type": "root",
+       "children": []
+      }
+     },
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-03-09",
+     "dueTime": "09:30",
+     "reminderAt": null,
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "daily",
+      "interval": 1
+     },
+     "seriesId": "ser_abc"
+    }
+   }
+  },
+  {
+   "name": "no recurrence",
+   "tz": "Europe/London",
+   "completedAt": "2099-03-08T12:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": null,
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": false,
+    "reason": "no_recurrence",
+    "nextDueDate": null
+   }
+  },
+  {
+   "name": "series ended",
+   "tz": "Europe/London",
+   "completedAt": "2099-03-08T12:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": "2099-03-01T00:00:00.000Z"
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": false,
+    "reason": "series_ended",
+    "nextDueDate": null
+   }
+  },
+  {
+   "name": "end date passed",
+   "tz": "Europe/London",
+   "completedAt": "2099-03-08T15:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1,
+     "endDate": "2099-03-08"
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": false,
+    "reason": "end_date_passed",
+    "nextDueDate": null
+   }
+  },
+  {
+   "name": "no next date (unknown pattern)",
+   "tz": "Europe/London",
+   "completedAt": "2099-03-08T12:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "hourly",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": false,
+    "reason": "no_next_date",
+    "nextDueDate": null
+   }
+  },
+  {
+   "name": "an older copy is still open",
+   "tz": "Europe/London",
+   "completedAt": "2099-03-08T12:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    },
+    {
+     "id": "task_old",
+     "dueDate": "2099-03-01",
+     "isCompleted": false,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": false,
+    "reason": "has_open_instance",
+    "nextDueDate": "2099-03-09"
+   }
+  },
+  {
+   "name": "an archived open copy does not block",
+   "tz": "Europe/London",
+   "completedAt": "2099-03-08T12:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    },
+    {
+     "id": "task_old",
+     "dueDate": "2099-03-01",
+     "isCompleted": false,
+     "isArchived": true
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-03-09",
+    "id": "occ_fkyrgawp6pnpkzppu6y4f2mx",
+    "fields": {
+     "title": "Water plants",
+     "notes": null,
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-03-09",
+     "dueTime": "09:30",
+     "reminderAt": null,
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "daily",
+      "interval": 1
+     },
+     "seriesId": "ser_abc"
+    }
+   }
+  },
+  {
+   "name": "an archived copy on the next date does not block",
+   "tz": "Europe/London",
+   "completedAt": "2099-03-08T12:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    },
+    {
+     "id": "task_arch",
+     "dueDate": "2099-03-09",
+     "isCompleted": false,
+     "isArchived": true
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-03-09",
+    "id": "occ_fkyrgawp6pnpkzppu6y4f2mx",
+    "fields": {
+     "title": "Water plants",
+     "notes": null,
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-03-09",
+     "dueTime": "09:30",
+     "reminderAt": null,
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "daily",
+      "interval": 1
+     },
+     "seriesId": "ser_abc"
+    }
+   }
+  },
+  {
+   "name": "steps over a completed copy on the next date",
+   "tz": "Europe/London",
+   "completedAt": "2099-03-08T12:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    },
+    {
+     "id": "task_b",
+     "dueDate": "2099-03-09",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-03-10",
+    "id": "occ_3ikfwae7usulxoacr75xhszg",
+    "fields": {
+     "title": "Water plants",
+     "notes": null,
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-03-10",
+     "dueTime": "09:30",
+     "reminderAt": null,
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "daily",
+      "interval": 1
+     },
+     "seriesId": "ser_abc"
+    }
+   }
+  },
+  {
+   "name": "steps over three completed copies",
+   "tz": "Europe/London",
+   "completedAt": "2099-03-08T12:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "weekly",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    },
+    {
+     "id": "b",
+     "dueDate": "2099-03-15",
+     "isCompleted": true,
+     "isArchived": false
+    },
+    {
+     "id": "c",
+     "dueDate": "2099-03-22",
+     "isCompleted": true,
+     "isArchived": false
+    },
+    {
+     "id": "d",
+     "dueDate": "2099-03-29",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-04-05",
+    "id": "occ_5kjrt2o5d2yajjmb52ai2anm",
+    "fields": {
+     "title": "Water plants",
+     "notes": null,
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-04-05",
+     "dueTime": "09:30",
+     "reminderAt": null,
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "weekly",
+      "interval": 1
+     },
+     "seriesId": "ser_abc"
+    }
+   }
+  },
+  {
+   "name": "completion-relative: completed copy on the next date means exists",
+   "tz": "Europe/London",
+   "completedAt": "2099-03-08T12:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1,
+     "baseOnCompletion": true
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    },
+    {
+     "id": "task_b",
+     "dueDate": "2099-03-09",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": false,
+    "reason": "exists",
+    "nextDueDate": "2099-03-09"
+   }
+  },
+  {
+   "name": "legacy row (no series id) spawns without an id",
+   "tz": "Europe/London",
+   "completedAt": "2099-03-08T12:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": null,
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-03-09",
+    "id": null,
+    "fields": {
+     "title": "Water plants",
+     "notes": null,
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-03-09",
+     "dueTime": "09:30",
+     "reminderAt": null,
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "daily",
+      "interval": 1
+     },
+     "seriesId": null
+    }
+   }
+  },
+  {
+   "name": "legacy row: any row on the next date is a guard",
+   "tz": "Europe/London",
+   "completedAt": "2099-03-08T12:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": null,
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-08",
+     "isCompleted": true,
+     "isArchived": false
+    },
+    {
+     "id": "task_b",
+     "dueDate": "2099-03-09",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": false,
+    "reason": "legacy_guard",
+    "nextDueDate": "2099-03-09"
+   }
+  },
+  {
+   "name": "weekly with weekDays",
+   "tz": "Europe/London",
+   "completedAt": "2099-03-06T12:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-06",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "weekly",
+     "interval": 1,
+     "weekDays": [
+      1,
+      3,
+      5
+     ]
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-03-06",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-03-09",
+    "id": "occ_fkyrgawp6pnpkzppu6y4f2mx",
+    "fields": {
+     "title": "Water plants",
+     "notes": null,
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-03-09",
+     "dueTime": "09:30",
+     "reminderAt": null,
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "weekly",
+      "interval": 1,
+      "weekDays": [
+       1,
+       3,
+       5
+      ]
+     },
+     "seriesId": "ser_abc"
+    }
+   }
+  },
+  {
+   "name": "monthly on the last day",
+   "tz": "Europe/London",
+   "completedAt": "2099-01-31T12:00:00.000Z",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-01-31",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "monthly",
+     "interval": 1,
+     "monthDay": "last"
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null
+   },
+   "rows": [
+    {
+     "id": "task_a",
+     "dueDate": "2099-01-31",
+     "isCompleted": true,
+     "isArchived": false
+    }
+   ],
+   "expected": {
+    "spawn": true,
+    "nextDueDate": "2099-02-28",
+    "id": "occ_vj2yynh2xgizzdja53pcwo57",
+    "fields": {
+     "title": "Water plants",
+     "notes": null,
+     "categoryId": "cat1",
+     "parentTaskId": null,
+     "dueDate": "2099-02-28",
+     "dueTime": "09:30",
+     "reminderAt": null,
+     "duration": 15,
+     "priority": "high",
+     "difficulty": "easy",
+     "isImportant": true,
+     "recurrence": {
+      "pattern": "monthly",
+      "interval": 1,
+      "monthDay": "last"
+     },
+     "seriesId": "ser_abc"
+    }
+   }
+  }
+ ],
+ "pristine": [
+  {
+   "name": "untouched",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-08T08:00:00.000Z"
+   },
+   "successor": {
+    "id": "task_b",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-09",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-09T08:00:00.000Z"
+   },
+   "hasTags": false,
+   "expected": true
+  },
+  {
+   "name": "title edited",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-08T08:00:00.000Z"
+   },
+   "successor": {
+    "id": "task_b",
+    "title": "Water plants!",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-09",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-09T08:00:00.000Z"
+   },
+   "hasTags": false,
+   "expected": false
+  },
+  {
+   "name": "category changed",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-08T08:00:00.000Z"
+   },
+   "successor": {
+    "id": "task_b",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat2",
+    "parentTaskId": null,
+    "dueDate": "2099-03-09",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-09T08:00:00.000Z"
+   },
+   "hasTags": false,
+   "expected": false
+  },
+  {
+   "name": "priority changed",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-08T08:00:00.000Z"
+   },
+   "successor": {
+    "id": "task_b",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-09",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "low",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-09T08:00:00.000Z"
+   },
+   "hasTags": false,
+   "expected": false
+  },
+  {
+   "name": "difficulty cleared",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-08T08:00:00.000Z"
+   },
+   "successor": {
+    "id": "task_b",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-09",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": null,
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-09T08:00:00.000Z"
+   },
+   "hasTags": false,
+   "expected": false
+  },
+  {
+   "name": "importance flipped",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-08T08:00:00.000Z"
+   },
+   "successor": {
+    "id": "task_b",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-09",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": false,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-09T08:00:00.000Z"
+   },
+   "hasTags": false,
+   "expected": false
+  },
+  {
+   "name": "duration changed",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-08T08:00:00.000Z"
+   },
+   "successor": {
+    "id": "task_b",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-09",
+    "dueTime": "09:30",
+    "duration": 20,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-09T08:00:00.000Z"
+   },
+   "hasTags": false,
+   "expected": false
+  },
+  {
+   "name": "due time changed",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-08T08:00:00.000Z"
+   },
+   "successor": {
+    "id": "task_b",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-09",
+    "dueTime": null,
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-09T08:00:00.000Z"
+   },
+   "hasTags": false,
+   "expected": false
+  },
+  {
+   "name": "parent changed",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-08T08:00:00.000Z"
+   },
+   "successor": {
+    "id": "task_b",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": "task_p",
+    "dueDate": "2099-03-09",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-09T08:00:00.000Z"
+   },
+   "hasTags": false,
+   "expected": false
+  },
+  {
+   "name": "notes added",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-08T08:00:00.000Z"
+   },
+   "successor": {
+    "id": "task_b",
+    "title": "Water plants",
+    "notes": "remember",
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-09",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-09T08:00:00.000Z"
+   },
+   "hasTags": false,
+   "expected": false
+  },
+  {
+   "name": "has tags",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-08T08:00:00.000Z"
+   },
+   "successor": {
+    "id": "task_b",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-09",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-09T08:00:00.000Z"
+   },
+   "hasTags": true,
+   "expected": false
+  },
+  {
+   "name": "reminder moved",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-08T08:00:00.000Z"
+   },
+   "successor": {
+    "id": "task_b",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-09",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-09T09:00:00.000Z"
+   },
+   "hasTags": false,
+   "expected": false
+  },
+  {
+   "name": "reminder cleared",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-08T08:00:00.000Z"
+   },
+   "successor": {
+    "id": "task_b",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-09",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": null
+   },
+   "hasTags": false,
+   "expected": false
+  },
+  {
+   "name": "reminder still on the old date",
+   "before": {
+    "id": "task_a",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-08",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-08T08:00:00.000Z"
+   },
+   "successor": {
+    "id": "task_b",
+    "title": "Water plants",
+    "notes": null,
+    "categoryId": "cat1",
+    "parentTaskId": null,
+    "dueDate": "2099-03-09",
+    "dueTime": "09:30",
+    "duration": 15,
+    "priority": "high",
+    "difficulty": "easy",
+    "isImportant": true,
+    "recurrence": {
+     "pattern": "daily",
+     "interval": 1
+    },
+    "seriesId": "ser_abc",
+    "seriesEndedAt": null,
+    "reminderAt": "2099-03-08T08:00:00.000Z"
+   },
+   "hasTags": false,
+   "expected": false
+  }
+ ],
+ "libraries": [
+  {
+   "name": "a full task with groups, tags and a category",
+   "state": {
+    "v": 1,
+    "colls": {
+     "tasks": {
+      "t1": {
+       "alive": [
+        true,
+        "0000018c00000000-DEVICE01"
+       ],
+       "fields": {
+        "title": [
+         "Pay rent",
+         "0000018c00000000-DEVICE01"
+        ],
+        "notes": [
+         "bank app",
+         "0000018c00000000-DEVICE01"
+        ],
+        "categoryId": [
+         "c1",
+         "0000018c00000000-DEVICE01"
+        ],
+        "parentTaskId": [
+         null,
+         "0000018c00000000-DEVICE01"
+        ],
+        "priority": [
+         "high",
+         "0000018c00000000-DEVICE01"
+        ],
+        "difficulty": [
+         "medium",
+         "0000018c00000000-DEVICE01"
+        ],
+        "duration": [
+         30,
+         "0000018c00000000-DEVICE01"
+        ],
+        "isImportant": [
+         true,
+         "0000018c00000000-DEVICE01"
+        ],
+        "reminderAt": [
+         "2099-03-01T14:00:00.000Z",
+         "0000018c00000000-DEVICE01"
+        ],
+        "sortOrder": [
+         2000,
+         "0000018c00000000-DEVICE01"
+        ],
+        "createdAt": [
+         "2099-01-01T10:00:00.000Z",
+         "0000018c00000000-DEVICE01"
+        ],
+        "updatedAt": [
+         "2099-01-02T10:00:00.000Z",
+         "0000018c00000000-DEVICE01"
+        ],
+        "due": [
+         {
+          "dueDate": "2099-03-01",
+          "dueTime": "09:00"
+         },
+         "0000018c00000000-DEVICE01"
+        ],
+        "completion": [
+         {
+          "isCompleted": true,
+          "completedAt": "2099-03-01T15:00:00.000Z"
+         },
+         "0000018c00000000-DEVICE01"
+        ],
+        "archive": [
+         {
+          "isArchived": false,
+          "archivedAt": null
+         },
+         "0000018c00000000-DEVICE01"
+        ],
+        "series": [
+         {
+          "recurrence": {
+           "pattern": "monthly",
+           "interval": 1
+          },
+          "seriesId": "ser_rent",
+          "seriesEndedAt": null
+         },
+         "0000018c00000000-DEVICE01"
+        ],
+        "tag.g1": [
+         true,
+         "0000018c00000000-DEVICE01"
+        ],
+        "tag.g2": [
+         false,
+         "0000018c00000000-DEVICE01"
+        ],
+        "tag.g3": [
+         true,
+         "0000018c00000000-DEVICE01"
+        ],
+        "subtaskSettings": [
+         {
+          "autoComplete": true
+         },
+         "0000018c00000000-DEVICE01"
+        ]
+       }
+      }
+     },
+     "categories": {
+      "c1": {
+       "alive": [
+        true,
+        "0000018c00000001-DEVICE01"
+       ],
+       "fields": {
+        "name": [
+         "Home",
+         "0000018c00000001-DEVICE01"
+        ],
+        "color": [
+         "#112233",
+         "0000018c00000001-DEVICE01"
+        ],
+        "icon": [
+         "house",
+         "0000018c00000001-DEVICE01"
+        ],
+        "parentId": [
+         null,
+         "0000018c00000001-DEVICE01"
+        ],
+        "sortOrder": [
+         1,
+         "0000018c00000001-DEVICE01"
+        ],
+        "createdAt": [
+         "2099-01-01T09:00:00.000Z",
+         "0000018c00000001-DEVICE01"
+        ],
+        "updatedAt": [
+         "2099-01-01T09:00:00.000Z",
+         "0000018c00000001-DEVICE01"
+        ]
+       }
+      }
+     },
+     "tags": {
+      "g1": {
+       "alive": [
+        true,
+        "0000018c00000002-DEVICE01"
+       ],
+       "fields": {
+        "name": [
+         "money",
+         "0000018c00000002-DEVICE01"
+        ],
+        "color": [
+         "#ff0000",
+         "0000018c00000002-DEVICE01"
+        ],
+        "createdAt": [
+         "2099-01-01T08:00:00.000Z",
+         "0000018c00000002-DEVICE01"
+        ]
+       }
+      },
+      "g2": {
+       "alive": [
+        true,
+        "0000018c00000003-DEVICE01"
+       ],
+       "fields": {
+        "name": [
+         "off",
+         "0000018c00000003-DEVICE01"
+        ],
+        "createdAt": [
+         "2099-01-01T08:00:00.000Z",
+         "0000018c00000003-DEVICE01"
+        ]
+       }
+      },
+      "g3": {
+       "alive": [
+        false,
+        "0000018c00000004-DEVICE01"
+       ],
+       "fields": {
+        "name": [
+         "gone",
+         "0000018c00000004-DEVICE01"
+        ],
+        "createdAt": [
+         "2099-01-01T08:00:00.000Z",
+         "0000018c00000004-DEVICE01"
+        ]
+       }
+      }
+     }
+    }
+   },
+   "rows": {
+    "tasks": {
+     "t1": {
+      "id": "t1",
+      "title": "Pay rent",
+      "notes": "bank app",
+      "categoryId": "c1",
+      "parentTaskId": null,
+      "dueDate": "2099-03-01",
+      "dueTime": "09:00",
+      "reminderAt": "2099-03-01T14:00:00.000Z",
+      "duration": 30,
+      "priority": "high",
+      "difficulty": "medium",
+      "isImportant": true,
+      "isCompleted": true,
+      "completedAt": "2099-03-01T15:00:00.000Z",
+      "isArchived": false,
+      "archivedAt": null,
+      "recurrence": {
+       "pattern": "monthly",
+       "interval": 1
+      },
+      "seriesId": "ser_rent",
+      "seriesEndedAt": null,
+      "sortOrder": 2000,
+      "subtaskSettings": {
+       "autoComplete": true
+      },
+      "createdAt": "2099-01-01T10:00:00.000Z",
+      "updatedAt": "2099-01-02T10:00:00.000Z",
+      "tagIds": [
+       "g1"
+      ]
+     }
+    },
+    "categories": {
+     "c1": {
+      "id": "c1",
+      "parentId": null,
+      "name": "Home",
+      "color": "#112233",
+      "icon": "house",
+      "sortOrder": 1,
+      "depth": 0,
+      "path": "",
+      "createdAt": "2099-01-01T09:00:00.000Z",
+      "updatedAt": "2099-01-01T09:00:00.000Z"
+     }
+    },
+    "tags": {
+     "g1": {
+      "id": "g1",
+      "name": "money",
+      "color": "#ff0000",
+      "createdAt": "2099-01-01T08:00:00.000Z"
+     },
+     "g2": {
+      "id": "g2",
+      "name": "off",
+      "color": "#10b981",
+      "createdAt": "2099-01-01T08:00:00.000Z"
+     }
+    }
+   },
+   "absent": [
+    [
+     "tags",
+     "g3"
+    ]
+   ]
+  },
+  {
+   "name": "defaults for missing registers, createdAt from the alive clock",
+   "state": {
+    "v": 1,
+    "colls": {
+     "tasks": {
+      "t1": {
+       "alive": [
+        true,
+        "0000018c00000005-DEVICE01"
+       ],
+       "fields": {}
+      }
+     },
+     "categories": {
+      "c1": {
+       "alive": [
+        true,
+        "0000018c00000006-DEVICE01"
+       ],
+       "fields": {}
+      }
+     },
+     "tags": {
+      "g1": {
+       "alive": [
+        true,
+        "0000018c00000007-DEVICE01"
+       ],
+       "fields": {}
+      }
+     }
+    }
+   },
+   "rows": {
+    "tasks": {
+     "t1": {
+      "id": "t1",
+      "title": "",
+      "notes": null,
+      "categoryId": null,
+      "parentTaskId": null,
+      "dueDate": null,
+      "dueTime": null,
+      "reminderAt": null,
+      "duration": null,
+      "priority": "none",
+      "difficulty": null,
+      "isImportant": false,
+      "isCompleted": false,
+      "completedAt": null,
+      "isArchived": false,
+      "archivedAt": null,
+      "recurrence": null,
+      "seriesId": null,
+      "seriesEndedAt": null,
+      "sortOrder": 0,
+      "subtaskSettings": null,
+      "createdAt": "1970-01-01T07:12:32.256Z",
+      "updatedAt": "1970-01-01T07:12:32.256Z",
+      "tagIds": []
+     }
+    },
+    "categories": {
+     "c1": {
+      "id": "c1",
+      "parentId": null,
+      "name": "",
+      "color": "#4a7fb5",
+      "icon": null,
+      "sortOrder": 0,
+      "depth": 0,
+      "path": "",
+      "createdAt": "1970-01-01T07:12:32.256Z",
+      "updatedAt": "1970-01-01T07:12:32.256Z"
+     }
+    },
+    "tags": {
+     "g1": {
+      "id": "g1",
+      "name": "",
+      "color": "#10b981",
+      "createdAt": "1970-01-01T07:12:32.256Z"
+     }
+    }
+   },
+   "absent": []
+  },
+  {
+   "name": "an unsupported or oddly typed value falls back to its default",
+   "state": {
+    "v": 1,
+    "colls": {
+     "tasks": {
+      "t1": {
+       "alive": [
+        true,
+        "0000018c00000008-DEVICE01"
+       ],
+       "fields": {
+        "title": [
+         7,
+         "0000018c00000008-DEVICE01"
+        ],
+        "priority": [
+         null,
+         "0000018c00000008-DEVICE01"
+        ],
+        "duration": [
+         "30",
+         "0000018c00000008-DEVICE01"
+        ],
+        "isImportant": [
+         "yes",
+         "0000018c00000008-DEVICE01"
+        ],
+        "sortOrder": [
+         "x",
+         "0000018c00000008-DEVICE01"
+        ],
+        "due": [
+         {
+          "dueDate": 5
+         },
+         "0000018c00000008-DEVICE01"
+        ],
+        "tag.g1": [
+         "true",
+         "0000018c00000008-DEVICE01"
+        ]
+       }
+      }
+     },
+     "tags": {
+      "g1": {
+       "alive": [
+        true,
+        "0000018c00000009-DEVICE01"
+       ],
+       "fields": {
+        "name": [
+         "a",
+         "0000018c00000009-DEVICE01"
+        ]
+       }
+      }
+     }
+    }
+   },
+   "rows": {
+    "tasks": {
+     "t1": {
+      "id": "t1",
+      "title": "",
+      "notes": null,
+      "categoryId": null,
+      "parentTaskId": null,
+      "dueDate": null,
+      "dueTime": null,
+      "reminderAt": null,
+      "duration": null,
+      "priority": "none",
+      "difficulty": null,
+      "isImportant": false,
+      "isCompleted": false,
+      "completedAt": null,
+      "isArchived": false,
+      "archivedAt": null,
+      "recurrence": null,
+      "seriesId": null,
+      "seriesEndedAt": null,
+      "sortOrder": 0,
+      "subtaskSettings": null,
+      "createdAt": "1970-01-01T07:12:32.256Z",
+      "updatedAt": "1970-01-01T07:12:32.256Z",
+      "tagIds": []
+     }
+    },
+    "categories": {},
+    "tags": {
+     "g1": {
+      "id": "g1",
+      "name": "a",
+      "color": "#10b981",
+      "createdAt": "1970-01-01T07:12:32.256Z"
+     }
+    }
+   },
+   "absent": []
+  },
+  {
+   "name": "a deleted task and a record with no alive register are not materialised",
+   "state": {
+    "v": 1,
+    "colls": {
+     "tasks": {
+      "gone": {
+       "alive": [
+        false,
+        "0000018c0000000a-DEVICE01"
+       ],
+       "fields": {
+        "title": [
+         "deleted",
+         "0000018c0000000a-DEVICE01"
+        ]
+       }
+      },
+      "noalive": {
+       "fields": {
+        "title": [
+         "never created",
+         "0000018c0000000b-DEVICE01"
+        ]
+       }
+      },
+      "kept": {
+       "alive": [
+        true,
+        "0000018c0000000c-DEVICE01"
+       ],
+       "fields": {
+        "title": [
+         "kept",
+         "0000018c0000000c-DEVICE01"
+        ]
+       }
+      }
+     }
+    }
+   },
+   "rows": {
+    "tasks": {
+     "kept": {
+      "id": "kept",
+      "title": "kept",
+      "notes": null,
+      "categoryId": null,
+      "parentTaskId": null,
+      "dueDate": null,
+      "dueTime": null,
+      "reminderAt": null,
+      "duration": null,
+      "priority": "none",
+      "difficulty": null,
+      "isImportant": false,
+      "isCompleted": false,
+      "completedAt": null,
+      "isArchived": false,
+      "archivedAt": null,
+      "recurrence": null,
+      "seriesId": null,
+      "seriesEndedAt": null,
+      "sortOrder": 0,
+      "subtaskSettings": null,
+      "createdAt": "1970-01-01T07:12:32.256Z",
+      "updatedAt": "1970-01-01T07:12:32.256Z",
+      "tagIds": []
+     }
+    },
+    "categories": {},
+    "tags": {}
+   },
+   "absent": [
+    [
+     "tasks",
+     "gone"
+    ],
+    [
+     "tasks",
+     "noalive"
+    ]
+   ]
+  },
+  {
+   "name": "a hidden category clears categoryId, a hidden tag leaves tagIds",
+   "state": {
+    "v": 1,
+    "colls": {
+     "tasks": {
+      "t1": {
+       "alive": [
+        true,
+        "0000018c0000000d-DEVICE01"
+       ],
+       "fields": {
+        "title": [
+         "x",
+         "0000018c0000000d-DEVICE01"
+        ],
+        "categoryId": [
+         "cDeleted",
+         "0000018c0000000d-DEVICE01"
+        ],
+        "tag.gDeleted": [
+         true,
+         "0000018c0000000d-DEVICE01"
+        ],
+        "tag.gMissing": [
+         true,
+         "0000018c0000000d-DEVICE01"
+        ],
+        "tag.gOk": [
+         true,
+         "0000018c0000000d-DEVICE01"
+        ]
+       }
+      },
+      "t2": {
+       "alive": [
+        true,
+        "0000018c0000000e-DEVICE01"
+       ],
+       "fields": {
+        "title": [
+         "y",
+         "0000018c0000000e-DEVICE01"
+        ],
+        "categoryId": [
+         "cMissing",
+         "0000018c0000000e-DEVICE01"
+        ]
+       }
+      }
+     },
+     "categories": {
+      "cDeleted": {
+       "alive": [
+        false,
+        "0000018c0000000f-DEVICE01"
+       ],
+       "fields": {
+        "name": [
+         "old",
+         "0000018c0000000f-DEVICE01"
+        ]
+       }
+      }
+     },
+     "tags": {
+      "gDeleted": {
+       "alive": [
+        false,
+        "0000018c00000010-DEVICE01"
+       ],
+       "fields": {
+        "name": [
+         "old",
+         "0000018c00000010-DEVICE01"
+        ]
+       }
+      },
+      "gOk": {
+       "alive": [
+        true,
+        "0000018c00000011-DEVICE01"
+       ],
+       "fields": {
+        "name": [
+         "ok",
+         "0000018c00000011-DEVICE01"
+        ]
+       }
+      }
+     }
+    }
+   },
+   "rows": {
+    "tasks": {
+     "t1": {
+      "id": "t1",
+      "title": "x",
+      "notes": null,
+      "categoryId": null,
+      "parentTaskId": null,
+      "dueDate": null,
+      "dueTime": null,
+      "reminderAt": null,
+      "duration": null,
+      "priority": "none",
+      "difficulty": null,
+      "isImportant": false,
+      "isCompleted": false,
+      "completedAt": null,
+      "isArchived": false,
+      "archivedAt": null,
+      "recurrence": null,
+      "seriesId": null,
+      "seriesEndedAt": null,
+      "sortOrder": 0,
+      "subtaskSettings": null,
+      "createdAt": "1970-01-01T07:12:32.256Z",
+      "updatedAt": "1970-01-01T07:12:32.256Z",
+      "tagIds": [
+       "gOk"
+      ]
+     },
+     "t2": {
+      "id": "t2",
+      "title": "y",
+      "notes": null,
+      "categoryId": null,
+      "parentTaskId": null,
+      "dueDate": null,
+      "dueTime": null,
+      "reminderAt": null,
+      "duration": null,
+      "priority": "none",
+      "difficulty": null,
+      "isImportant": false,
+      "isCompleted": false,
+      "completedAt": null,
+      "isArchived": false,
+      "archivedAt": null,
+      "recurrence": null,
+      "seriesId": null,
+      "seriesEndedAt": null,
+      "sortOrder": 0,
+      "subtaskSettings": null,
+      "createdAt": "1970-01-01T07:12:32.256Z",
+      "updatedAt": "1970-01-01T07:12:32.256Z",
+      "tagIds": []
+     }
+    },
+    "categories": {},
+    "tags": {
+     "gOk": {
+      "id": "gOk",
+      "name": "ok",
+      "color": "#10b981",
+      "createdAt": "1970-01-01T07:12:32.256Z"
+     }
+    }
+   },
+   "absent": [
+    [
+     "categories",
+     "cDeleted"
+    ],
+    [
+     "tags",
+     "gDeleted"
+    ]
+   ]
+  },
+  {
+   "name": "a task with a hidden ancestor, and a parent cycle, are not materialised",
+   "state": {
+    "v": 1,
+    "colls": {
+     "tasks": {
+      "top": {
+       "alive": [
+        true,
+        "0000018c00000012-DEVICE01"
+       ],
+       "fields": {
+        "title": [
+         "top",
+         "0000018c00000012-DEVICE01"
+        ]
+       }
+      },
+      "mid": {
+       "alive": [
+        true,
+        "0000018c00000013-DEVICE01"
+       ],
+       "fields": {
+        "title": [
+         "mid",
+         "0000018c00000013-DEVICE01"
+        ],
+        "parentTaskId": [
+         "top",
+         "0000018c00000013-DEVICE01"
+        ]
+       }
+      },
+      "leaf": {
+       "alive": [
+        true,
+        "0000018c00000014-DEVICE01"
+       ],
+       "fields": {
+        "title": [
+         "leaf",
+         "0000018c00000014-DEVICE01"
+        ],
+        "parentTaskId": [
+         "mid",
+         "0000018c00000014-DEVICE01"
+        ]
+       }
+      },
+      "dead": {
+       "alive": [
+        false,
+        "0000018c00000015-DEVICE01"
+       ],
+       "fields": {
+        "title": [
+         "dead",
+         "0000018c00000015-DEVICE01"
+        ]
+       }
+      },
+      "orphan": {
+       "alive": [
+        true,
+        "0000018c00000016-DEVICE01"
+       ],
+       "fields": {
+        "title": [
+         "orphan",
+         "0000018c00000016-DEVICE01"
+        ],
+        "parentTaskId": [
+         "dead",
+         "0000018c00000016-DEVICE01"
+        ]
+       }
+      },
+      "grandorphan": {
+       "alive": [
+        true,
+        "0000018c00000017-DEVICE01"
+       ],
+       "fields": {
+        "title": [
+         "grand",
+         "0000018c00000017-DEVICE01"
+        ],
+        "parentTaskId": [
+         "orphan",
+         "0000018c00000017-DEVICE01"
+        ]
+       }
+      },
+      "missingParent": {
+       "alive": [
+        true,
+        "0000018c00000018-DEVICE01"
+       ],
+       "fields": {
+        "title": [
+         "mp",
+         "0000018c00000018-DEVICE01"
+        ],
+        "parentTaskId": [
+         "nope",
+         "0000018c00000018-DEVICE01"
+        ]
+       }
+      },
+      "cycA": {
+       "alive": [
+        true,
+        "0000018c00000019-DEVICE01"
+       ],
+       "fields": {
+        "title": [
+         "a",
+         "0000018c00000019-DEVICE01"
+        ],
+        "parentTaskId": [
+         "cycB",
+         "0000018c00000019-DEVICE01"
+        ]
+       }
+      },
+      "cycB": {
+       "alive": [
+        true,
+        "0000018c0000001a-DEVICE01"
+       ],
+       "fields": {
+        "title": [
+         "b",
+         "0000018c0000001a-DEVICE01"
+        ],
+        "parentTaskId": [
+         "cycA",
+         "0000018c0000001a-DEVICE01"
+        ]
+       }
+      },
+      "cycSelf": {
+       "alive": [
+        true,
+        "0000018c0000001b-DEVICE01"
+       ],
+       "fields": {
+        "title": [
+         "s",
+         "0000018c0000001b-DEVICE01"
+        ],
+        "parentTaskId": [
+         "cycSelf",
+         "0000018c0000001b-DEVICE01"
+        ]
+       }
+      },
+      "emptyParent": {
+       "alive": [
+        true,
+        "0000018c0000001c-DEVICE01"
+       ],
+       "fields": {
+        "title": [
+         "e",
+         "0000018c0000001c-DEVICE01"
+        ],
+        "parentTaskId": [
+         "",
+         "0000018c0000001c-DEVICE01"
+        ]
+       }
+      }
+     }
+    }
+   },
+   "rows": {
+    "tasks": {
+     "emptyParent": {
+      "id": "emptyParent",
+      "title": "e",
+      "notes": null,
+      "categoryId": null,
+      "parentTaskId": "",
+      "dueDate": null,
+      "dueTime": null,
+      "reminderAt": null,
+      "duration": null,
+      "priority": "none",
+      "difficulty": null,
+      "isImportant": false,
+      "isCompleted": false,
+      "completedAt": null,
+      "isArchived": false,
+      "archivedAt": null,
+      "recurrence": null,
+      "seriesId": null,
+      "seriesEndedAt": null,
+      "sortOrder": 0,
+      "subtaskSettings": null,
+      "createdAt": "1970-01-01T07:12:32.256Z",
+      "updatedAt": "1970-01-01T07:12:32.256Z",
+      "tagIds": []
+     },
+     "leaf": {
+      "id": "leaf",
+      "title": "leaf",
+      "notes": null,
+      "categoryId": null,
+      "parentTaskId": "mid",
+      "dueDate": null,
+      "dueTime": null,
+      "reminderAt": null,
+      "duration": null,
+      "priority": "none",
+      "difficulty": null,
+      "isImportant": false,
+      "isCompleted": false,
+      "completedAt": null,
+      "isArchived": false,
+      "archivedAt": null,
+      "recurrence": null,
+      "seriesId": null,
+      "seriesEndedAt": null,
+      "sortOrder": 0,
+      "subtaskSettings": null,
+      "createdAt": "1970-01-01T07:12:32.256Z",
+      "updatedAt": "1970-01-01T07:12:32.256Z",
+      "tagIds": []
+     },
+     "mid": {
+      "id": "mid",
+      "title": "mid",
+      "notes": null,
+      "categoryId": null,
+      "parentTaskId": "top",
+      "dueDate": null,
+      "dueTime": null,
+      "reminderAt": null,
+      "duration": null,
+      "priority": "none",
+      "difficulty": null,
+      "isImportant": false,
+      "isCompleted": false,
+      "completedAt": null,
+      "isArchived": false,
+      "archivedAt": null,
+      "recurrence": null,
+      "seriesId": null,
+      "seriesEndedAt": null,
+      "sortOrder": 0,
+      "subtaskSettings": null,
+      "createdAt": "1970-01-01T07:12:32.256Z",
+      "updatedAt": "1970-01-01T07:12:32.256Z",
+      "tagIds": []
+     },
+     "top": {
+      "id": "top",
+      "title": "top",
+      "notes": null,
+      "categoryId": null,
+      "parentTaskId": null,
+      "dueDate": null,
+      "dueTime": null,
+      "reminderAt": null,
+      "duration": null,
+      "priority": "none",
+      "difficulty": null,
+      "isImportant": false,
+      "isCompleted": false,
+      "completedAt": null,
+      "isArchived": false,
+      "archivedAt": null,
+      "recurrence": null,
+      "seriesId": null,
+      "seriesEndedAt": null,
+      "sortOrder": 0,
+      "subtaskSettings": null,
+      "createdAt": "1970-01-01T07:12:32.256Z",
+      "updatedAt": "1970-01-01T07:12:32.256Z",
+      "tagIds": []
+     }
+    },
+    "categories": {},
+    "tags": {}
+   },
+   "absent": [
+    [
+     "tasks",
+     "dead"
+    ],
+    [
+     "tasks",
+     "orphan"
+    ],
+    [
+     "tasks",
+     "grandorphan"
+    ],
+    [
+     "tasks",
+     "missingParent"
+    ],
+    [
+     "tasks",
+     "cycA"
+    ],
+    [
+     "tasks",
+     "cycB"
+    ],
+    [
+     "tasks",
+     "cycSelf"
+    ]
+   ]
+  },
+  {
+   "name": "category chains: depth, path, a missing or deleted parent goes to the root, cycles go to the root",
+   "state": {
+    "v": 1,
+    "colls": {
+     "categories": {
+      "root": {
+       "alive": [
+        true,
+        "0000018c0000001d-DEVICE01"
+       ],
+       "fields": {
+        "name": [
+         "root",
+         "0000018c0000001d-DEVICE01"
+        ]
+       }
+      },
+      "kid": {
+       "alive": [
+        true,
+        "0000018c0000001e-DEVICE01"
+       ],
+       "fields": {
+        "name": [
+         "kid",
+         "0000018c0000001e-DEVICE01"
+        ],
+        "parentId": [
+         "root",
+         "0000018c0000001e-DEVICE01"
+        ]
+       }
+      },
+      "grandkid": {
+       "alive": [
+        true,
+        "0000018c0000001f-DEVICE01"
+       ],
+       "fields": {
+        "name": [
+         "grandkid",
+         "0000018c0000001f-DEVICE01"
+        ],
+        "parentId": [
+         "kid",
+         "0000018c0000001f-DEVICE01"
+        ]
+       }
+      },
+      "lost": {
+       "alive": [
+        true,
+        "0000018c00000020-DEVICE01"
+       ],
+       "fields": {
+        "name": [
+         "lost",
+         "0000018c00000020-DEVICE01"
+        ],
+        "parentId": [
+         "nope",
+         "0000018c00000020-DEVICE01"
+        ]
+       }
+      },
+      "deadParent": {
+       "alive": [
+        false,
+        "0000018c00000021-DEVICE01"
+       ],
+       "fields": {
+        "name": [
+         "dead",
+         "0000018c00000021-DEVICE01"
+        ]
+       }
+      },
+      "underDead": {
+       "alive": [
+        true,
+        "0000018c00000022-DEVICE01"
+       ],
+       "fields": {
+        "name": [
+         "under dead",
+         "0000018c00000022-DEVICE01"
+        ],
+        "parentId": [
+         "deadParent",
+         "0000018c00000022-DEVICE01"
+        ]
+       }
+      },
+      "underUnderDead": {
+       "alive": [
+        true,
+        "0000018c00000023-DEVICE01"
+       ],
+       "fields": {
+        "name": [
+         "uud",
+         "0000018c00000023-DEVICE01"
+        ],
+        "parentId": [
+         "underDead",
+         "0000018c00000023-DEVICE01"
+        ]
+       }
+      },
+      "cycA": {
+       "alive": [
+        true,
+        "0000018c00000024-DEVICE01"
+       ],
+       "fields": {
+        "name": [
+         "a",
+         "0000018c00000024-DEVICE01"
+        ],
+        "parentId": [
+         "cycB",
+         "0000018c00000024-DEVICE01"
+        ]
+       }
+      },
+      "cycB": {
+       "alive": [
+        true,
+        "0000018c00000025-DEVICE01"
+       ],
+       "fields": {
+        "name": [
+         "b",
+         "0000018c00000025-DEVICE01"
+        ],
+        "parentId": [
+         "cycA",
+         "0000018c00000025-DEVICE01"
+        ]
+       }
+      },
+      "cycSelf": {
+       "alive": [
+        true,
+        "0000018c00000026-DEVICE01"
+       ],
+       "fields": {
+        "name": [
+         "s",
+         "0000018c00000026-DEVICE01"
+        ],
+        "parentId": [
+         "cycSelf",
+         "0000018c00000026-DEVICE01"
+        ]
+       }
+      },
+      "tail": {
+       "alive": [
+        true,
+        "0000018c00000027-DEVICE01"
+       ],
+       "fields": {
+        "name": [
+         "tail",
+         "0000018c00000027-DEVICE01"
+        ],
+        "parentId": [
+         "cycA",
+         "0000018c00000027-DEVICE01"
+        ]
+       }
+      }
+     }
+    }
+   },
+   "rows": {
+    "tasks": {},
+    "categories": {
+     "cycA": {
+      "id": "cycA",
+      "parentId": null,
+      "name": "a",
+      "color": "#4a7fb5",
+      "icon": null,
+      "sortOrder": 0,
+      "depth": 0,
+      "path": "",
+      "createdAt": "1970-01-01T07:12:32.256Z",
+      "updatedAt": "1970-01-01T07:12:32.256Z"
+     },
+     "cycB": {
+      "id": "cycB",
+      "parentId": null,
+      "name": "b",
+      "color": "#4a7fb5",
+      "icon": null,
+      "sortOrder": 0,
+      "depth": 0,
+      "path": "",
+      "createdAt": "1970-01-01T07:12:32.256Z",
+      "updatedAt": "1970-01-01T07:12:32.256Z"
+     },
+     "cycSelf": {
+      "id": "cycSelf",
+      "parentId": null,
+      "name": "s",
+      "color": "#4a7fb5",
+      "icon": null,
+      "sortOrder": 0,
+      "depth": 0,
+      "path": "",
+      "createdAt": "1970-01-01T07:12:32.256Z",
+      "updatedAt": "1970-01-01T07:12:32.256Z"
+     },
+     "grandkid": {
+      "id": "grandkid",
+      "parentId": "kid",
+      "name": "grandkid",
+      "color": "#4a7fb5",
+      "icon": null,
+      "sortOrder": 0,
+      "depth": 2,
+      "path": "/root/kid",
+      "createdAt": "1970-01-01T07:12:32.256Z",
+      "updatedAt": "1970-01-01T07:12:32.256Z"
+     },
+     "kid": {
+      "id": "kid",
+      "parentId": "root",
+      "name": "kid",
+      "color": "#4a7fb5",
+      "icon": null,
+      "sortOrder": 0,
+      "depth": 1,
+      "path": "/root",
+      "createdAt": "1970-01-01T07:12:32.256Z",
+      "updatedAt": "1970-01-01T07:12:32.256Z"
+     },
+     "lost": {
+      "id": "lost",
+      "parentId": null,
+      "name": "lost",
+      "color": "#4a7fb5",
+      "icon": null,
+      "sortOrder": 0,
+      "depth": 0,
+      "path": "",
+      "createdAt": "1970-01-01T07:12:32.256Z",
+      "updatedAt": "1970-01-01T07:12:32.256Z"
+     },
+     "root": {
+      "id": "root",
+      "parentId": null,
+      "name": "root",
+      "color": "#4a7fb5",
+      "icon": null,
+      "sortOrder": 0,
+      "depth": 0,
+      "path": "",
+      "createdAt": "1970-01-01T07:12:32.256Z",
+      "updatedAt": "1970-01-01T07:12:32.256Z"
+     },
+     "tail": {
+      "id": "tail",
+      "parentId": null,
+      "name": "tail",
+      "color": "#4a7fb5",
+      "icon": null,
+      "sortOrder": 0,
+      "depth": 0,
+      "path": "",
+      "createdAt": "1970-01-01T07:12:32.256Z",
+      "updatedAt": "1970-01-01T07:12:32.256Z"
+     },
+     "underDead": {
+      "id": "underDead",
+      "parentId": null,
+      "name": "under dead",
+      "color": "#4a7fb5",
+      "icon": null,
+      "sortOrder": 0,
+      "depth": 0,
+      "path": "",
+      "createdAt": "1970-01-01T07:12:32.256Z",
+      "updatedAt": "1970-01-01T07:12:32.256Z"
+     },
+     "underUnderDead": {
+      "id": "underUnderDead",
+      "parentId": "underDead",
+      "name": "uud",
+      "color": "#4a7fb5",
+      "icon": null,
+      "sortOrder": 0,
+      "depth": 1,
+      "path": "/underDead",
+      "createdAt": "1970-01-01T07:12:32.256Z",
+      "updatedAt": "1970-01-01T07:12:32.256Z"
+     }
+    },
+    "tags": {}
+   },
+   "absent": [
+    [
+     "categories",
+     "deadParent"
+    ]
+   ]
+  },
+  {
+   "name": "a group written in two registers and a plain register named like a member",
+   "state": {
+    "v": 1,
+    "colls": {
+     "tasks": {
+      "t1": {
+       "alive": [
+        true,
+        "0000018c00000028-DEVICE01"
+       ],
+       "fields": {
+        "title": [
+         "g",
+         "0000018c00000028-DEVICE01"
+        ],
+        "completion": [
+         {
+          "isCompleted": true
+         },
+         "0000018c00000028-DEVICE01"
+        ],
+        "due": [
+         {
+          "dueTime": "10:00"
+         },
+         "0000018c00000028-DEVICE01"
+        ]
+       }
+      }
+     }
+    }
+   },
+   "rows": {
+    "tasks": {
+     "t1": {
+      "id": "t1",
+      "title": "g",
+      "notes": null,
+      "categoryId": null,
+      "parentTaskId": null,
+      "dueDate": null,
+      "dueTime": "10:00",
+      "reminderAt": null,
+      "duration": null,
+      "priority": "none",
+      "difficulty": null,
+      "isImportant": false,
+      "isCompleted": true,
+      "completedAt": null,
+      "isArchived": false,
+      "archivedAt": null,
+      "recurrence": null,
+      "seriesId": null,
+      "seriesEndedAt": null,
+      "sortOrder": 0,
+      "subtaskSettings": null,
+      "createdAt": "1970-01-01T07:12:32.256Z",
+      "updatedAt": "1970-01-01T07:12:32.256Z",
+      "tagIds": []
+     }
+    },
+    "categories": {},
+    "tags": {}
+   },
+   "absent": []
+  }
+ ]
+}

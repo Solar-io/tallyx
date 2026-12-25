@@ -1,0 +1,25 @@
+// Copy to Config/Local.xcconfig (gitignored) and fill in your values.
+// "//" starts a comment in an xcconfig, so write URLs as https:/$()/host.
+
+// Base URLs of your Tallyx server (no trailing /api). Debug builds use the
+// development URL by default, Release builds the production URL.
+TALLYX_DEV_SERVER_URL = https:/$()/dev.example.net:5350
+TALLYX_PROD_SERVER_URL = https:/$()/tallyx.example.com
+
+// Your Supabase project (Settings > API): project URL and the public anon key.
+// This must be the same project the server uses (NEXT_PUBLIC_SUPABASE_URL).
+TALLYX_SUPABASE_URL = https:/$()/YOUR-PROJECT.supabase.co
+TALLYX_SUPABASE_ANON_KEY = your-supabase-anon-key
+
+// Apple Developer Team ID for code signing.
+DEVELOPMENT_TEAM = ABCDE12345
+
+// Your own bundle identifier (needed to sign with your team).
+// TALLYX_BUNDLE_ID = com.example.tallyx
+
+// Report a problem: your own report server. Write any "//" as /$()/, also
+// inside the base64 public key.
+// TALLYX_REPORT_ENDPOINT = https:/$()/reports.example.com/v1/reports
+// TALLYX_REPORT_PUBKEY = your-base64-x25519-public-key
+// TALLYX_REPORT_KEY_ID = 1
+// TALLYX_REPORT_HMAC = 64-hex-signing-key

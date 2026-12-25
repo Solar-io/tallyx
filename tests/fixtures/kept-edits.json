@@ -1,0 +1,530 @@
+{
+ "state": {
+  "v": 1,
+  "colls": {
+   "tasks": {
+    "both": {
+     "alive": [
+      false,
+      "0000000001f40000-DEVICE_A"
+     ],
+     "fields": {
+      "title": [
+       "Shopping",
+       "0000000000640000-DEVICE_S"
+      ],
+      "notes": [
+       "from C",
+       "0000000001900000-DEVICE_C"
+      ],
+      "createdAt": [
+       "2026-01-01T00:00:00.000Z",
+       "0000000000640000-DEVICE_S"
+      ],
+      "parentTaskId": [
+       null,
+       "0000000000640000-DEVICE_S"
+      ],
+      "series": [
+       {
+        "recurrence": {
+         "pattern": "daily",
+         "interval": 1
+        },
+        "seriesId": "ser_1",
+        "seriesEndedAt": null
+       },
+       "0000000000640000-DEVICE_S"
+      ],
+      "nv.DEVICE_B": [
+       {
+        "t": "from B",
+        "s": {}
+       },
+       "00000000012c0000-DEVICE_B"
+      ],
+      "nv.DEVICE_C": [
+       {
+        "t": "from C",
+        "s": {}
+       },
+       "0000000001900000-DEVICE_C"
+      ],
+      "dx": [
+       {
+        "DEVICE_A": "0000000001f40000-DEVICE_A",
+        "DEVICE_S": "0000000000640000-DEVICE_S"
+       },
+       "0000000001f50000-DEVICE_A"
+      ]
+     }
+    },
+    "seen": {
+     "alive": [
+      false,
+      "0000000001f40000-DEVICE_A"
+     ],
+     "fields": {
+      "title": [
+       "Seen, edited",
+       "0000000000c80000-DEVICE_B"
+      ],
+      "createdAt": [
+       "x",
+       "0000000000640000-DEVICE_S"
+      ],
+      "dx": [
+       {
+        "DEVICE_B": "0000000000c80000-DEVICE_B",
+        "DEVICE_S": "0000000000640000-DEVICE_S"
+       },
+       "0000000001f50000-DEVICE_A"
+      ]
+     }
+    },
+    "oldLater": {
+     "alive": [
+      false,
+      "0000000001f40000-DEVICE_A"
+     ],
+     "fields": {
+      "title": [
+       "oldLater edit",
+       "0000000002580000-DEVICE_B"
+      ],
+      "createdAt": [
+       "x",
+       "0000000000640000-DEVICE_S"
+      ]
+     }
+    },
+    "oldEarlier": {
+     "alive": [
+      false,
+      "0000000001f40000-DEVICE_A"
+     ],
+     "fields": {
+      "title": [
+       "oldEarlier edit",
+       "0000000001900000-DEVICE_B"
+      ],
+      "createdAt": [
+       "x",
+       "0000000000640000-DEVICE_S"
+      ]
+     }
+    },
+    "parent": {
+     "alive": [
+      false,
+      "0000000001f40000-DEVICE_A"
+     ],
+     "fields": {
+      "title": [
+       "Trip",
+       "0000000000640000-DEVICE_S"
+      ],
+      "createdAt": [
+       "x",
+       "0000000000640000-DEVICE_S"
+      ],
+      "notes": [
+       "Friday",
+       "00000000012c0000-DEVICE_B"
+      ],
+      "dx": [
+       {
+        "DEVICE_S": "0000000000640000-DEVICE_S"
+       },
+       "0000000001f50000-DEVICE_A"
+      ]
+     }
+    },
+    "child": {
+     "alive": [
+      false,
+      "0000000001f40000-DEVICE_A"
+     ],
+     "fields": {
+      "title": [
+       "Pack",
+       "0000000000640000-DEVICE_S"
+      ],
+      "createdAt": [
+       "x",
+       "0000000000640000-DEVICE_S"
+      ],
+      "parentTaskId": [
+       "parent",
+       "0000000000640000-DEVICE_S"
+      ],
+      "notes": [
+       "passport",
+       "0000000001360000-DEVICE_B"
+      ],
+      "dx": [
+       {
+        "DEVICE_S": "0000000000640000-DEVICE_S"
+       },
+       "0000000001f60000-DEVICE_A"
+      ]
+     }
+    },
+    "added": {
+     "alive": [
+      true,
+      "0000000001400000-DEVICE_B"
+     ],
+     "fields": {
+      "title": [
+       "Tickets",
+       "0000000001400000-DEVICE_B"
+      ],
+      "createdAt": [
+       "x",
+       "0000000001400000-DEVICE_B"
+      ],
+      "parentTaskId": [
+       "parent",
+       "0000000001400000-DEVICE_B"
+      ]
+     }
+    }
+   },
+   "categories": {
+    "c1": {
+     "alive": [
+      false,
+      "0000000001f40000-DEVICE_A"
+     ],
+     "fields": {
+      "name": [
+       "Office",
+       "0000000002580000-DEVICE_B"
+      ],
+      "createdAt": [
+       "x",
+       "0000000000640000-DEVICE_S"
+      ]
+     }
+    }
+   },
+   "tags": {
+    "g1": {
+     "alive": [
+      false,
+      "0000000001f40000-DEVICE_A"
+     ],
+     "fields": {
+      "name": [
+       "soon",
+       "0000000000640000-DEVICE_S"
+      ],
+      "createdAt": [
+       "x",
+       "0000000000640000-DEVICE_S"
+      ]
+     }
+    }
+   }
+  }
+ },
+ "expected": [
+  {
+   "coll": "tasks",
+   "id": "0960d3f1-fdac-80b9-8dca-4b02f4c29260",
+   "name": "Tickets (deleted, edit kept)",
+   "notes": null,
+   "parent": "bad29f26-b042-869e-ab13-03562aae424e"
+  },
+  {
+   "coll": "tasks",
+   "id": "22baab6c-725e-8d29-83ab-a72645d74003",
+   "name": "Pack (deleted, edit kept)",
+   "notes": "passport",
+   "parent": "bad29f26-b042-869e-ab13-03562aae424e"
+  },
+  {
+   "coll": "categories",
+   "id": "36482815-bfc5-8992-817f-9ddb41c860b5",
+   "name": "Office (deleted, edit kept)",
+   "notes": null,
+   "parent": null
+  },
+  {
+   "coll": "tasks",
+   "id": "692e6494-f3d9-8e73-a917-d7d541e4b4c0",
+   "name": "Shopping (deleted, edit kept)",
+   "notes": "from C",
+   "parent": null
+  },
+  {
+   "coll": "tasks",
+   "id": "934954d6-abbb-8c5f-8244-65e71673dcc5",
+   "name": "oldLater edit (deleted, edit kept)",
+   "notes": null,
+   "parent": null
+  },
+  {
+   "coll": "tasks",
+   "id": "b4af91c8-0576-849d-bff9-1cc0b86dfddd",
+   "name": "Shopping (deleted, edit kept)",
+   "notes": "from B",
+   "parent": null
+  },
+  {
+   "coll": "tasks",
+   "id": "bad29f26-b042-869e-ab13-03562aae424e",
+   "name": "Trip (deleted, edit kept)",
+   "notes": "Friday",
+   "parent": null
+  }
+ ],
+ "batches": {
+  "state": {
+   "v": 1,
+   "colls": {
+    "tasks": {
+     "t": {
+      "alive": [
+       false,
+       "01a0c4506fe80000-DEVICE_A"
+      ],
+      "fields": {
+       "title": [
+        "Shopping",
+        "01a0c4506c000000-DEVICE_S"
+       ],
+       "notes": [
+        "start",
+        "01a0c4506c000000-DEVICE_S"
+       ],
+       "priority": [
+        "none",
+        "01a0c4506c000000-DEVICE_S"
+       ],
+       "createdAt": [
+        "x",
+        "01a0c4506c000000-DEVICE_S"
+       ],
+       "dx": [
+        {
+         "DEVICE_S": "01a0c4506c000000-DEVICE_S"
+        },
+        "01a0c4506fe90000-DEVICE_A"
+       ]
+      }
+     },
+     "p": {
+      "alive": [
+       false,
+       "01a0c4506fe80000-DEVICE_A"
+      ],
+      "fields": {
+       "title": [
+        "Trip",
+        "01a0c4506c000000-DEVICE_S"
+       ],
+       "createdAt": [
+        "x",
+        "01a0c4506c000000-DEVICE_S"
+       ],
+       "dx": [
+        {
+         "DEVICE_S": "01a0c4506c000000-DEVICE_S"
+        },
+        "01a0c4506fe90000-DEVICE_A"
+       ]
+      }
+     },
+     "s": {
+      "alive": [
+       false,
+       "01a0c4506fe80000-DEVICE_A"
+      ],
+      "fields": {
+       "title": [
+        "Pack",
+        "01a0c4506c000000-DEVICE_S"
+       ],
+       "parentTaskId": [
+        "p",
+        "01a0c4506c000000-DEVICE_S"
+       ],
+       "createdAt": [
+        "x",
+        "01a0c4506c000000-DEVICE_S"
+       ],
+       "dx": [
+        {
+         "DEVICE_S": "01a0c4506c000000-DEVICE_S"
+        },
+        "01a0c4506fe90000-DEVICE_A"
+       ]
+      }
+     }
+    },
+    "categories": {
+     "c1": {
+      "alive": [
+       false,
+       "01a0c4506fe80000-DEVICE_A"
+      ],
+      "fields": {
+       "name": [
+        "Work",
+        "01a0c4506c000000-DEVICE_S"
+       ],
+       "createdAt": [
+        "x",
+        "01a0c4506c000000-DEVICE_S"
+       ],
+       "dx": [
+        {
+         "DEVICE_S": "01a0c4506c000000-DEVICE_S"
+        },
+        "01a0c4506fe90000-DEVICE_A"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "steps": [
+   [
+    {
+     "coll": "tasks",
+     "id": "t",
+     "fields": {
+      "notes": [
+       "milk",
+       "01a0c4506c0a0000-DEVICE_B"
+      ],
+      "nv.DEVICE_B": [
+       {
+        "t": "milk",
+        "s": {}
+       },
+       "01a0c4506c0a0000-DEVICE_B"
+      ]
+     }
+    },
+    {
+     "coll": "tasks",
+     "id": "s",
+     "fields": {
+      "notes": [
+       "passport",
+       "01a0c4506c0b0000-DEVICE_B"
+      ]
+     }
+    },
+    {
+     "coll": "categories",
+     "id": "c1",
+     "fields": {
+      "name": [
+       "Office",
+       "01a0c4506c0c0000-DEVICE_B"
+      ]
+     }
+    }
+   ],
+   [
+    {
+     "coll": "tasks",
+     "id": "t",
+     "fields": {
+      "priority": [
+       "high",
+       "01a0c4506c140000-DEVICE_B"
+      ]
+     }
+    },
+    {
+     "coll": "tasks",
+     "id": "p",
+     "fields": {
+      "notes": [
+       "Friday",
+       "01a0c4506c150000-DEVICE_B"
+      ]
+     }
+    },
+    {
+     "coll": "categories",
+     "id": "c1",
+     "fields": {
+      "color": [
+       "#ff0000",
+       "01a0c4506c160000-DEVICE_B"
+      ]
+     }
+    }
+   ],
+   [
+    {
+     "coll": "tasks",
+     "id": "t",
+     "fields": {
+      "notes": [
+       "milk and eggs",
+       "01a0c4506c1e0000-DEVICE_B"
+      ],
+      "nv.DEVICE_B": [
+       {
+        "t": "milk and eggs",
+        "s": {}
+       },
+       "01a0c4506c1e0000-DEVICE_B"
+      ]
+     }
+    },
+    {
+     "coll": "categories",
+     "id": "c1",
+     "fields": {
+      "name": [
+       "Studio",
+       "01a0c4506c1f0000-DEVICE_B"
+      ]
+     }
+    }
+   ]
+  ],
+  "expected": [
+   {
+    "coll": "categories",
+    "name": "Studio (deleted, edit kept)",
+    "notes": null,
+    "priority": null,
+    "color": "#ff0000",
+    "parent": null
+   },
+   {
+    "coll": "tasks",
+    "name": "Pack (deleted, edit kept)",
+    "notes": "passport",
+    "priority": null,
+    "color": null,
+    "parent": "Trip (deleted, edit kept)"
+   },
+   {
+    "coll": "tasks",
+    "name": "Shopping (deleted, edit kept)",
+    "notes": "milk and eggs",
+    "priority": "high",
+    "color": null,
+    "parent": null
+   },
+   {
+    "coll": "tasks",
+    "name": "Trip (deleted, edit kept)",
+    "notes": "Friday",
+    "priority": null,
+    "color": null,
+    "parent": null
+   }
+  ]
+ }
+}

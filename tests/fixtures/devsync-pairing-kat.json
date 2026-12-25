@@ -1,0 +1,125 @@
+{
+ "source": "devsync spec/vectors/crypto.json at e5038fc (pairing, pairingLenient, pairingRejects)",
+ "pairing": [
+  {
+   "name": "key only",
+   "keyHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+   "relayUrl": null,
+   "lan": null,
+   "payloadHex": "01000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f00",
+   "checkHex": "58b9d07f",
+   "code": "0400-20G3-0G2G-C1R8-1450-P30D-1R7H-048J-2CA1-A5GQ-30CH-M6RW-3MF1-Y02R-Q787-Y"
+  },
+  {
+   "name": "relay URL only",
+   "keyHex": "5b0e9c3a7d21f84e6a93c05b17d2e8f4a6c1095e3d7b82f40a6e19c5d3b78a2f",
+   "relayUrl": "https://relay.example.test",
+   "lan": null,
+   "payloadHex": "015b0e9c3a7d21f84e6a93c05b17d2e8f4a6c1095e3d7b82f40a6e19c5d3b78a2f011a68747470733a2f2f72656c61792e6578616d706c652e74657374",
+   "checkHex": "ce5211be",
+   "code": "05DG-X71T-FMGZ-GKKA-JF05-P5YJ-X3TA-DG89-BRYQ-Q0QM-19Q1-KHEK-PY52-Y08T-D1T7-8W3K-78QJ-YWK5-DHGQ-JBK5-F1GP-TW3C-CMQ7-8SBK-EK75-44DY"
+  },
+  {
+   "name": "LAN address only",
+   "keyHex": "5b0e9c3a7d21f84e6a93c05b17d2e8f4a6c1095e3d7b82f40a6e19c5d3b78a2f",
+   "relayUrl": null,
+   "lan": "192.168.1.20:8443",
+   "payloadHex": "015b0e9c3a7d21f84e6a93c05b17d2e8f4a6c1095e3d7b82f40a6e19c5d3b78a2f02113139322e3136382e312e32303a38343433",
+   "checkHex": "14895d98",
+   "code": "05DG-X71T-FMGZ-GKKA-JF05-P5YJ-X3TA-DG89-BRYQ-Q0QM-19Q1-KHEK-PY52-Y0GH-64WK-4BHH-6RW2-WC9E-68R3-ME1M-6GSH-92AX-K0"
+  },
+  {
+   "name": "relay URL (UTF-8) and LAN",
+   "keyHex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "relayUrl": "https://ünï.example.test/devsync",
+   "lan": "10.0.0.5:9443",
+   "payloadHex": "01ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff032268747470733a2f2fc3bc6ec3af2e6578616d706c652e746573742f64657673796e630d31302e302e302e353a39343433",
+   "checkHex": "e1c04cb7",
+   "code": "07ZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-Y0S2-D1T7-8W3K-78QJ-ZGXW-DV1T-YBK5-F1GP-TW3C-CMQ7-8SBK-EGQP-8SBP-EDWP-WRRD-64R2-WC1E-60Q3-AEHS-6GT3-7RE0-9JVG"
+  },
+  {
+   "name": "relay URL of 255 bytes",
+   "keyHex": "0000000000000000000000000000000000000000000000000000000000000000",
+   "relayUrl": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "lan": null,
+   "payloadHex": "01000000000000000000000000000000000000000000000000000000000000000001ff68747470733a2f2f61616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161",
+   "checkHex": "83d0fa1e",
+   "code": "0400-0000-0000-0000-0000-0000-0000-0000-0000-0000-0000-0000-0000-00FZ-D1T7-8W3K-78QJ-YRB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-C5GP-2RB1-GF8F-M7G"
+  }
+ ],
+ "pairingLenient": [
+  {
+   "name": "lowercase, spaces for hyphens (key only)",
+   "code": "0400 20g3 0g2g c1r8 1450 p30d 1r7h 048j 2ca1 a5gq 30ch m6rw 3mf1 y02r q787 y",
+   "keyHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+   "relayUrl": null,
+   "lan": null
+  },
+  {
+   "name": "O, I and L for 0 and 1, leading newline (key only)",
+   "code": "\nO4OO-2OG3-OG2G-CIR8-L45O-P3OD-IR7H-O48J-2CAL-A5GQ-3OCH-M6RW-3MFI-YO2R-Q787-Y",
+   "keyHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+   "relayUrl": null,
+   "lan": null
+  },
+  {
+   "name": "hyphens removed, mixed case (relay URL only)",
+   "code": "05dgx71tfmGZGKKAJF05P5YJX3TADG89BRYQQ0QM19Q1KHEKPY52Y08TD1T78W3K78QJYWK5DHGQJBK5F1GPTW3CCMQ78SBKEK7544DY",
+   "keyHex": "5b0e9c3a7d21f84e6a93c05b17d2e8f4a6c1095e3d7b82f40a6e19c5d3b78a2f",
+   "relayUrl": "https://relay.example.test",
+   "lan": null
+  }
+ ],
+ "pairingRejects": [
+  {
+   "name": "corrupted checksum (one character in the middle changed)",
+   "code": "05DG-X71T-FMGZ-GKKA-JF05-Q5YJ-X3TA-DG89-BRYQ-Q0QM-19Q1-KHEK-PY52-Y08T-D1T7-8W3K-78QJ-YWK5-DHGQ-JBK5-F1GP-TW3C-CMQ7-8SBK-EK75-44DY",
+   "reason": "checksum"
+  },
+  {
+   "name": "U is not in the alphabet",
+   "code": "U400-20G3-0G2G-C1R8-1450-P30D-1R7H-048J-2CA1-A5GQ-30CH-M6RW-3MF1-Y02R-Q787-Y",
+   "reason": "alphabet"
+  },
+  {
+   "name": "four characters short",
+   "code": "0400-20G3-0G2G-C1R8-1450-P30D-1R7H-048J-2CA1-A5GQ-30CH-M6RW-3MF1-Y02R-Q",
+   "reason": "length"
+  },
+  {
+   "name": "non-zero padding bit in the last character",
+   "code": "0400-20G3-0G2G-C1R8-1450-P30D-1R7H-048J-2CA1-A5GQ-30CH-M6RW-3MF1-Y02R-Q787-Z",
+   "reason": "length"
+  },
+  {
+   "name": "unknown flag bit 2 set",
+   "code": "0400-20G3-0G2G-C1R8-1450-P30D-1R7H-048J-2CA1-A5GQ-30CH-M6RW-3MF1-Y11N-ZGN2-R",
+   "reason": "format"
+  },
+  {
+   "name": "version byte 2",
+   "code": "0800-20G3-0G2G-C1R8-1450-P30D-1R7H-048J-2CA1-A5GQ-30CH-M6RW-3MF1-Y037-D86A-8",
+   "reason": "format"
+  },
+  {
+   "name": "relay length 40, five bytes follow",
+   "code": "0400-20G3-0G2G-C1R8-1450-P30D-1R7H-048J-2CA1-A5GQ-30CH-M6RW-3MF1-Y098-D1T7-8W3K-1BQS-3JG",
+   "reason": "format"
+  },
+  {
+   "name": "relay field of length 0",
+   "code": "0400-20G3-0G2G-C1R8-1450-P30D-1R7H-048J-2CA1-A5GQ-30CH-M6RW-3MF1-Y080-YK43-RT8",
+   "reason": "format"
+  },
+  {
+   "name": "relay field is not UTF-8",
+   "code": "0400-20G3-0G2G-C1R8-1450-P30D-1R7H-048J-2CA1-A5GQ-30CH-M6RW-3MF1-Y082-ZZZ7-1XGD-XC",
+   "reason": "format"
+  },
+  {
+   "name": "a byte after the last field",
+   "code": "0400-20G3-0G2G-C1R8-1450-P30D-1R7H-048J-2CA1-A5GQ-30CH-M6RW-3MF1-Y000-3MM2-0YG",
+   "reason": "format"
+  }
+ ]
+}

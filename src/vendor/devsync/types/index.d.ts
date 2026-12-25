@@ -1,0 +1,11 @@
+export * from './b64.js';
+export { canonicalJson } from './canon.js';
+export * from './hlc.js';
+export * from './merge.js';
+export * from './writer.js';
+export * from './crypto.js';
+export * from './pairing.js';
+export * from './client.js';
+export type { FileStore } from './files.js';
+export { Engine, MemoryStore, MAX_FAILURES, applyLocalWrite, reset } from './engine.js';
+export type { Delta, DeviceStatus, EngineEvent, FileJob, EngineOptions, KeySwap, Persisted, Retiring, Store, Timers, TransportSlot, TransportState } from './engine.js';

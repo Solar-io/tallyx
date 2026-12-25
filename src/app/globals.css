@@ -1,0 +1,1082 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --background: #f7f9fc;
+  --foreground: #1e293b;
+  --card: #ffffff;
+  --card-foreground: #1e293b;
+  --popover: #ffffff;
+  --popover-foreground: #1e293b;
+  /* Prototype default accent = tallyx slate (#4a596f). See
+     experiments/tallyx-prototype/Tallyx Prototype.html :root `--accent`
+     and TWEAK_DEFAULTS. */
+  --primary: #4a596f;
+  --primary-foreground: #ffffff;
+  --secondary: #e8eef4;
+  --secondary-foreground: #2c3440;
+  --muted: #e2e8f0;
+  --muted-foreground: #64748b;
+  --accent: #e8eef4;
+  --accent-foreground: #2c3440;
+  --destructive: #dc2626;
+  --destructive-foreground: #dc2626;
+  --border: #cbd5e1;
+  --input: #cbd5e1;
+  --ring: #4a596f;
+  --chart-1: #4a596f;
+  --chart-2: #3b82f6;
+  --chart-3: #6366f1;
+  --chart-4: #8b5cf6;
+  --chart-5: #0ea5e9;
+  --radius: 0.75rem;
+  /* Font stacks — mirrored in @theme inline below so Tailwind `font-sans`
+     utility and raw `font-family: var(--font-sans)` rules both resolve
+     to the IBM Plex families loaded in src/app/layout.tsx. The mono
+     family is registered by next/font under `--font-mono` directly on
+     <body>, so raw `var(--font-mono)` references already work via
+     inheritance; we don't redefine `--font-mono` at :root (that would
+     be self-referential). */
+  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Prototype sidebar slab: bg #4a596f slate, fg #e9edf3, border = slate darkened.
+     See experiments/tallyx-prototype/styles.css :root --sb-bg/--sb-fg and .sb-slab. */
+  --sidebar: #4a596f;
+  --sidebar-foreground: #e9edf3;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #4a596f;
+  --sidebar-accent: color-mix(in oklch, white 10%, transparent);
+  --sidebar-accent-foreground: #e9edf3;
+  --sidebar-border: color-mix(in oklch, #4a596f 70%, black);
+  --sidebar-ring: #ffffff;
+
+  /* Workspace tokens */
+  --workspace-accent: var(--primary);
+  --workspace-accent-foreground: var(--primary-foreground);
+  --workspace-accent-soft: color-mix(in oklch, var(--workspace-accent) 14%, transparent);
+  --workspace-accent-border: color-mix(in oklch, var(--workspace-accent) 55%, transparent);
+  --workspace-accent-ring: color-mix(in oklch, var(--workspace-accent) 35%, transparent);
+  --workspace-selection: color-mix(in oklch, var(--workspace-accent) 18%, transparent);
+  --workspace-star: #b49a6b;
+  --font-serif: Georgia, 'Times New Roman', serif;
+}
+
+.dark {
+  --background: #14181e;
+  --foreground: #e2e8f0;
+  --card: #1e2530;
+  --card-foreground: #e2e8f0;
+  --popover: #1e2530;
+  --popover-foreground: #e2e8f0;
+  --primary: #6ba3d6;
+  --primary-foreground: #14181e;
+  --secondary: #2c3440;
+  --secondary-foreground: #cbd5e1;
+  --muted: #2c3440;
+  --muted-foreground: #94a3b8;
+  --accent: #2c3440;
+  --accent-foreground: #cbd5e1;
+  --destructive: #f87171;
+  --destructive-foreground: #fef2f2;
+  --border: #3c4450;
+  --input: #3c4450;
+  --ring: #6ba3d6;
+  --chart-1: #6ba3d6;
+  --chart-2: #60a5fa;
+  --chart-3: #818cf8;
+  --chart-4: #a78bfa;
+  --chart-5: #38bdf8;
+  --sidebar: #14181e;
+  --sidebar-foreground: #cbd5e1;
+  --sidebar-primary: #6ba3d6;
+  --sidebar-primary-foreground: #14181e;
+  --sidebar-accent: #2c3440;
+  --sidebar-accent-foreground: #cbd5e1;
+  --sidebar-border: #2c3440;
+  --sidebar-ring: #6ba3d6;
+
+  /* Workspace tokens (dark mode - slightly stronger) */
+  --workspace-accent-soft: color-mix(in oklch, var(--workspace-accent) 22%, transparent);
+  --workspace-accent-border: color-mix(in oklch, var(--workspace-accent) 60%, transparent);
+  --workspace-accent-ring: color-mix(in oklch, var(--workspace-accent) 40%, transparent);
+  --workspace-selection: color-mix(in oklch, var(--workspace-accent) 30%, transparent);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-workspace-accent: var(--workspace-accent);
+  --color-workspace-accent-foreground: var(--workspace-accent-foreground);
+  --color-workspace-accent-soft: var(--workspace-accent-soft);
+  --color-workspace-accent-border: var(--workspace-accent-border);
+  --color-workspace-accent-ring: var(--workspace-accent-ring);
+  --color-workspace-selection: var(--workspace-selection);
+  --color-workspace-star: var(--workspace-star);
+  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-mono), Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --font-serif: Georgia, 'Times New Roman', serif;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  ::selection {
+    background-color: var(--workspace-selection);
+    color: var(--foreground);
+  }
+}
+
+/* Sidebar right-edge: prototype uses a 1px dark slate border, not a shadow. */
+.sidebar-shadow {
+  box-shadow: none;
+  border-right: 1px solid oklch(0.322049 0.0284343 257.886);
+}
+
+/* Right panel slide-in animation */
+@keyframes panelSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.panel-slide-in {
+  animation: panelSlideIn 0.3s cubic-bezier(0.0, 0, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-slide-in {
+    animation: none;
+  }
+}
+
+/* Custom thin scrollbar */
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+}
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: var(--muted-foreground);
+}
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/* Accent-tinted shadows */
+.shadow-accent {
+  box-shadow: 0 8px 32px color-mix(in srgb, var(--workspace-accent) 8%, transparent);
+}
+
+/* Notes editor serif font */
+.notes-editor [contenteditable],
+.notes-editor .prose {
+  font-family: var(--font-serif);
+  line-height: 1.8;
+}
+
+/* Sidebar tree connector — prototype `.sb-sub-item .sb-tree-line`:
+   discrete L-hook per child (short vertical segment from just above row to
+   its midpoint, plus an 8px horizontal stub). NOT a continuous spine
+   connecting all children. */
+.sidebar-tree-child {
+  position: relative;
+}
+
+.sidebar-tree-child::before {
+  content: '';
+  position: absolute;
+  left: var(--tree-line-left, 16px);
+  top: -2px;
+  bottom: 50%;
+  width: 8px;
+  border-left: 1px solid color-mix(in oklch, var(--sidebar-foreground) 18%, transparent);
+  border-bottom: 1px solid color-mix(in oklch, var(--sidebar-foreground) 18%, transparent);
+  pointer-events: none;
+}
+
+/* ============================================================
+   Tallyx visual refresh — prototype-derived tokens and utilities
+   ============================================================ */
+
+/* Mono/tabular utility for metadata pills, dates, durations, shortcut chips. */
+.mono,
+.font-mono-pill {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* Keyboard chip — used in ⌘K palette, sidebar search hint, discovery. */
+.kbd-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 17px;
+  min-width: 17px;
+  padding: 0 5px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted-foreground);
+  background: color-mix(in oklch, var(--muted-foreground) 10%, transparent);
+  border: 1px solid color-mix(in oklch, var(--border) 55%, transparent);
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Section-head "time to complete" pill (prototype spec). */
+.section-head-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--muted-foreground);
+  padding: 2px 7px;
+  background: color-mix(in oklch, var(--muted-foreground) 8%, transparent);
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Task-row density — drives both `.task-row-density` legacy rows AND the
+   prototype `.task-row` grid (authoritative per prototype styles.css). Defaults
+   target compact so rows render at 30px/4px padding like the prototype. */
+body[data-row-density="compact"] .task-row-density {
+  --row-py: 4px;
+  min-height: 28px;
+}
+body[data-row-density="comfortable"] .task-row-density {
+  --row-py: 10px;
+  min-height: 40px;
+}
+body[data-row-density="compact"] .task-row     { --row-h: 30px; --row-py: 4px; }
+body[data-row-density="comfortable"] .task-row { --row-h: 44px; --row-py: 10px; gap: 10px; }
+
+/* Sidebar active-item rule: white text on subtle white wash + white left rail,
+   because when the accent is close to the sidebar bg the accent text becomes
+   unreadable. This is an explicit fix from the design iteration. */
+.sidebar-active {
+  background-color: color-mix(in oklch, white 14%, transparent) !important;
+  color: #ffffff !important;
+  box-shadow: inset 2px 0 0 #ffffff;
+}
+.sidebar-active .sidebar-active-count {
+  color: #ffffff !important;
+}
+
+/* Command palette overlay. */
+.cp-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: color-mix(in oklch, #0a0a0a 45%, transparent);
+  display: grid;
+  place-items: start center;
+  padding-top: 14vh;
+  animation: cpFade 0.12s ease;
+}
+@keyframes cpFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.cp-card {
+  width: min(92vw, 560px);
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.18),
+    0 0 0 1px color-mix(in oklch, var(--primary) 20%, transparent);
+  overflow: hidden;
+}
+.cp-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 14px;
+  border-bottom: 1px solid color-mix(in oklch, var(--border) 55%, transparent);
+}
+.cp-input {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  font-size: 14px;
+  color: var(--foreground);
+}
+.cp-body {
+  max-height: 380px;
+  overflow-y: auto;
+  padding: 4px 0 6px;
+}
+.cp-group {
+  padding: 4px 0;
+}
+.cp-group-label {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  color: var(--muted-foreground);
+  padding: 6px 14px 3px;
+  text-transform: uppercase;
+}
+.cp-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--foreground);
+  cursor: pointer;
+  text-align: left;
+}
+.cp-item:hover,
+.cp-item[data-active="true"] {
+  background: color-mix(in oklch, var(--primary) 12%, transparent);
+  color: var(--primary);
+}
+.cp-item > span.cp-label {
+  flex: 1;
+}
+.cp-task-id {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--muted-foreground);
+}
+.cp-foot {
+  display: flex;
+  gap: 14px;
+  padding: 8px 14px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--muted-foreground);
+  border-top: 1px solid color-mix(in oklch, var(--border) 55%, transparent);
+  background: color-mix(in oklch, var(--muted-foreground) 4%, transparent);
+}
+
+/* Right panel notes block — scrollable, pre-wrap, supports multi-paragraph. */
+.dp-notes-scroll {
+  max-height: 280px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ============================================================
+   Tallyx prototype refresh (second pass) — full detail panel,
+   task row pill system, section headers, command palette.
+   These classes reference existing Tallyx tokens (--primary,
+   --border, --foreground, --muted-foreground, --card) and do
+   NOT introduce new palette vars; the prototype's --accent
+   maps to --primary, --fg → --foreground, --muted → --muted-foreground.
+   ============================================================ */
+
+/* Priority / difficulty / star colors (match prototype). */
+:root {
+  --pri-high: #dc2626;
+  --pri-med:  #d97706;
+  --pri-low:  #0ea5e9;
+  --pri-none: color-mix(in oklch, var(--muted-foreground) 35%, transparent);
+  --diff-easy: #6b9a7a;
+  --diff-med:  #d97706;
+  --diff-hard: #dc2626;
+}
+.dark {
+  --pri-high: #f87171;
+  --pri-med:  #fbbf24;
+  --pri-low:  #38bdf8;
+  --diff-easy: #7dbf92;
+  --diff-med:  #fbbf24;
+  --diff-hard: #f87171;
+}
+
+/* ---------- Pill system (task-row + detail chips) ---------- */
+.pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  justify-self: start;
+  width: max-content;
+  height: 18px; padding: 0 6px;
+  border: 1px solid transparent; border-radius: 9px;
+  font-size: 10.5px; white-space: nowrap;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+.pill-cat { font-family: var(--font-sans); font-size: 11px; justify-self: start; max-width: 100%; min-width: 0; }
+.pill-cat > .truncate, .pill-cat > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill-date { justify-self: start; width: max-content; max-width: 100%; }
+.pill-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
+.pill-dash {
+  color: color-mix(in oklch, var(--muted-foreground) 45%, transparent);
+  font-family: var(--font-mono);
+  justify-self: center;
+}
+.tr-ico { justify-self: center; }
+.tr-diff { justify-self: center; }
+.pill-date.is-overdue {
+  color: var(--pri-high);
+  background: color-mix(in oklch, var(--pri-high) 10%, transparent);
+  border-color: color-mix(in oklch, var(--pri-high) 25%, transparent);
+}
+.pill-pri.pri-high   { color: var(--pri-high);  background: color-mix(in oklch, var(--pri-high) 10%, transparent); border-color: color-mix(in oklch, var(--pri-high) 25%, transparent); }
+.pill-pri.pri-medium { color: var(--pri-med);   background: color-mix(in oklch, var(--pri-med) 10%, transparent);  border-color: color-mix(in oklch, var(--pri-med) 25%, transparent); }
+.pill-pri.pri-low    { color: var(--pri-low);   background: color-mix(in oklch, var(--pri-low) 10%, transparent);  border-color: color-mix(in oklch, var(--pri-low) 25%, transparent); }
+.pill-important {
+  color: var(--workspace-star);
+  background: color-mix(in oklch, var(--workspace-star) 12%, transparent);
+  border-color: color-mix(in oklch, var(--workspace-star) 30%, transparent);
+  font-family: var(--font-sans); font-size: 11px;
+  cursor: pointer;
+}
+.pill-important.is-off {
+  color: color-mix(in oklch, var(--workspace-star) 70%, var(--muted-foreground));
+  background: transparent;
+  border-color: color-mix(in oklch, var(--workspace-star) 30%, transparent);
+}
+.pill-important.is-off svg { fill: none; stroke: currentColor; }
+
+/* ---------- Task list container (section group card) ---------- */
+.task-list {
+  background: var(--card);
+  border: 1px solid color-mix(in oklch, var(--border) 55%, transparent);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+/* ---------- Task row (prototype grid) ---------- */
+.task-row {
+  display: grid;
+  /* 12 tracks — matches prototype styles.css:348 exactly. Actual rendered
+     rows use an inline gridTemplateColumns from src/lib/taskGridColumns.ts, which is
+     authoritative; this declaration is the fallback. */
+  grid-template-columns: 14px 18px minmax(180px, 1fr) 100px 58px 58px 50px 22px 22px 32px minmax(80px, 140px) 50px;
+  align-items: center;
+  gap: 8px;
+  padding: var(--row-py, 6px) 12px;
+  min-height: var(--row-h, 32px);
+  border-bottom: 1px solid color-mix(in oklch, var(--border) 55%, transparent);
+  cursor: pointer;
+  position: relative;
+  transition: background 0.12s ease;
+}
+.task-row:last-child { border-bottom: 0; }
+.task-row:hover { background: color-mix(in oklch, var(--primary) 4%, transparent); }
+.task-row.is-selected {
+  background: color-mix(in oklch, var(--primary) 14%, transparent);
+  box-shadow: inset 2px 0 0 var(--primary);
+}
+.task-row.is-done .tr-title { text-decoration: line-through; color: var(--muted-foreground); }
+.task-row.is-done { opacity: 0.72; }
+
+/* ---------- Priority row shading (Settings > Appearance) ----------
+   <html data-pri-shade="high medium"> lists the priorities switched on; --pri-shade-<p> holds
+   the colour picked (src/lib/priorityShading.ts). A row carries data-pri-row only while it is
+   open and not selected, so finished rows and the selection colour are untouched. The colour
+   is always mixed down to a fixed faint strength: whatever is picked, it stays a tint. Hover
+   deepens the same tint instead of swapping to the generic hover colour. */
+:root {
+  --pri-shade-high: #dc2626;
+  --pri-shade-medium: #f97316;
+  --pri-shade-low: #0ea5e9;
+  --pri-shade-mix: 7%;
+  --pri-shade-mix-hover: 11%;
+}
+.dark {
+  --pri-shade-mix: 8%;
+  --pri-shade-mix-hover: 12%;
+}
+[data-pri-row="high"]   { --pri-row-color: var(--pri-shade-high); }
+[data-pri-row="medium"] { --pri-row-color: var(--pri-shade-medium); }
+[data-pri-row="low"]    { --pri-row-color: var(--pri-shade-low); }
+html[data-pri-shade~="high"]   [data-pri-row="high"],
+html[data-pri-shade~="medium"] [data-pri-row="medium"],
+html[data-pri-shade~="low"]    [data-pri-row="low"] {
+  background-color: color-mix(in oklch, var(--pri-row-color) var(--pri-shade-mix), transparent);
+}
+html[data-pri-shade~="high"]   [data-pri-row="high"]:hover,
+html[data-pri-shade~="medium"] [data-pri-row="medium"]:hover,
+html[data-pri-shade~="low"]    [data-pri-row="low"]:hover {
+  background-color: color-mix(in oklch, var(--pri-row-color) var(--pri-shade-mix-hover), transparent);
+}
+
+.task-row.density-comfortable { --row-h: 44px; --row-py: 10px; gap: 10px; }
+.task-row.density-compact     { --row-h: 30px; --row-py: 4px; }
+
+.task-row.task-head {
+  background: color-mix(in oklch, var(--background) 60%, white);
+  border-bottom: 1px solid var(--border);
+  cursor: default; min-height: 26px; padding: 4px 12px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  letter-spacing: -0.005em;
+  font-family: var(--font-inter);
+}
+.dark .task-row.task-head {
+  background: color-mix(in oklch, var(--background) 70%, var(--card));
+}
+.task-row.task-head:hover { background: color-mix(in oklch, var(--background) 60%, white); }
+.dark .task-row.task-head:hover { background: color-mix(in oklch, var(--background) 70%, var(--card)); }
+.th-label {
+  font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.1em;
+  font-weight: 500; text-transform: uppercase;
+}
+.th-center { text-align: center; }
+.th-right  { text-align: right; }
+
+.tr-grip {
+  position: absolute; left: -2px; top: 50%; transform: translateY(-50%);
+  background: transparent; border: 0; padding: 0; cursor: grab;
+  color: color-mix(in oklch, var(--muted-foreground) 45%, transparent);
+  opacity: 0;
+  display: grid; place-items: center;
+  width: 14px; height: 20px;
+}
+.task-row:hover .tr-grip { opacity: 1; }
+
+.tr-sub-toggle {
+  display: grid; place-items: center;
+  color: color-mix(in oklch, var(--muted-foreground) 45%, transparent);
+  background: transparent; border: 0; padding: 0; cursor: pointer;
+}
+.tr-sub-toggle:hover { color: var(--foreground); }
+.tr-sub-toggle button { position: relative; display: grid; place-items: center; color: var(--muted-foreground); }
+.tr-sub-toggle button:hover { color: var(--foreground); }
+.tr-sub-toggle button::after, .tr-sub-count::after { content: ''; position: absolute; inset: -7px -8px -7px -4px; }
+.tr-sub-toggle button:focus-visible, .tr-sub-count:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 3px; }
+
+/* Where there is no column for the arrow: "1/3" next to the title opens the subtasks. */
+.tr-sub-count {
+  position: relative; flex: none; display: inline-flex; align-items: center; gap: 1px;
+  background: transparent; border: 0; padding: 0; cursor: pointer;
+  font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted-foreground);
+}
+.tr-sub-count:hover { color: var(--foreground); }
+.tr-title:has(+ .tr-sub-count) { flex: 0 1 auto; }
+.tr-sub-count + .tr-open { margin-left: auto; }
+
+/* Expanded subtasks hang from a line under their parent's arrow (or, without one, its checkbox).
+   The columns on the right stay in line: only the title is set in. */
+.tr-nested { position: relative; padding-left: 19px; }
+.tr-nested.is-deep { padding-left: 0; }
+.tr-nested::before {
+  content: ''; position: absolute; z-index: 1; left: 18px; top: 0; bottom: 0; width: 1px; background: var(--border);
+}
+.tr-nested.is-deep::before { display: none; }
+.task-row + .tr-nested:not(:last-child), .is-plain .tr-nested:not(:last-child) {
+  border-bottom: 1px solid color-mix(in oklch, var(--border) 55%, transparent);
+}
+
+.tr-check {
+  width: 15px; height: 15px; border-radius: 50%;
+  border: 1.5px solid var(--muted-foreground);
+  background: transparent;
+  display: grid; place-items: center;
+  cursor: pointer; flex-shrink: 0; padding: 0;
+  transition: all 0.12s ease;
+}
+.tr-check:hover { filter: brightness(0.92); }
+
+.tr-title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; container-type: inline-size; }
+.tr-title {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 13px; color: var(--foreground);
+}
+.tr-sub-progress {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px; color: var(--muted-foreground); flex-shrink: 0;
+}
+.tr-sub-bar {
+  width: 36px; height: 3px;
+  background: color-mix(in oklch, var(--muted-foreground) 20%, transparent);
+  border-radius: 2px; overflow: hidden;
+}
+.tr-sub-bar span { display: block; height: 100%; border-radius: 2px; }
+/* A short title cell has room for the count only. */
+@container (max-width: 240px) { .tr-sub-bar { display: none; } }
+
+.tr-ico {
+  display: grid; place-items: center;
+  color: color-mix(in oklch, var(--muted-foreground) 45%, transparent);
+}
+.tr-ico.is-set { color: var(--primary); }
+.tr-diff { display: grid; place-items: center; }
+.tr-tags { display: flex; align-items: center; gap: 4px; min-width: 0; flex-wrap: nowrap; overflow: hidden; }
+.tr-right { display: flex; align-items: center; gap: 2px; justify-content: flex-end; }
+.tr-flag, .tr-star {
+  background: transparent; border: 0; padding: 3px; cursor: pointer;
+  color: color-mix(in oklch, var(--muted-foreground) 45%, transparent);
+  display: grid; place-items: center; border-radius: 4px;
+}
+.tr-star.is-on { color: var(--workspace-star); }
+.tr-star.is-on svg { fill: currentColor; }
+.tr-flag:hover, .tr-star:hover { background: color-mix(in oklch, var(--muted-foreground) 10%, transparent); }
+
+/* ---------- Section headers (center panel task groups) ---------- */
+.section-head {
+  display: flex; align-items: baseline; gap: 10px;
+  margin: 18px 0 6px; padding: 0 4px;
+  white-space: nowrap;
+}
+.section-head h3 {
+  font-size: 11px; letter-spacing: 0.08em; font-weight: 600;
+  font-family: var(--font-mono); color: var(--muted-foreground); margin: 0;
+  text-transform: uppercase; white-space: nowrap;
+}
+.section-head-line { flex: 1; height: 1px; background: color-mix(in oklch, var(--border) 55%, transparent); }
+.section-head-count {
+  font-family: var(--font-mono); font-size: 11px;
+  color: color-mix(in oklch, var(--muted-foreground) 65%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Task list layouts (Settings > Layout) ----------
+   TaskColumns puts these on the list. is-plain: no column headings, so rows read as a
+   list. is-roomy: taller rows. With neither, the list is the original compact table above. */
+.is-roomy .task-list { border-radius: 12px; }
+.task-columns.is-roomy .task-row { --row-h: 46px; --row-py: 8px; }
+.task-columns.is-roomy .task-row.task-head { min-height: 26px; padding-block: 4px; }
+.is-roomy .tr-title { font-size: 14px; }
+.is-roomy .tr-due { font-size: 13px; }
+
+/* A due date in words, the only text a plain row has besides its title. */
+.tr-due {
+  justify-self: end; white-space: nowrap;
+  font-size: 12.5px; font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+.tr-due.is-overdue { color: var(--pri-high); }
+.task-row.is-done .tr-due { color: var(--muted-foreground); }
+
+/* Every column that is on stays: a plain list too narrow for them scrolls sideways. One grid
+   column for the whole list keeps its rows the same width. (Phone rows wrap instead.) */
+@media (min-width: 769px) {
+  .is-plain .task-list { display: grid; grid-template-columns: minmax(min-content, 1fr); overflow-x: auto; }
+}
+
+/* On a phone a row is two lines, so plain rows get the hairline between them that a table has. */
+.is-plain .tr-phone:not(:last-child) {
+  border-bottom: 1px solid color-mix(in oklch, var(--border) 55%, transparent);
+}
+
+/* Group names in a plain list are words, not table labels. */
+.is-plain .section-head { margin-bottom: 8px; }
+.is-plain .section-head h3 {
+  font-family: var(--font-inter); font-size: 13.5px; letter-spacing: 0;
+  text-transform: none; color: var(--foreground);
+}
+
+/* An unset flag or star is only an offer to set one: it waits for the pointer or the keyboard.
+   Without a pointer that can hover, it is always there. */
+@media (hover: hover) {
+  .is-plain .task-row:not(:hover):not(:focus-within) :is(.tr-flag.is-unset, .tr-star:not(.is-on)) { opacity: 0; }
+  .task-row:not(:hover):not(:focus-within):not(.is-selected) .tr-open { opacity: 0; }
+}
+.tr-open {
+  flex: none; width: 26px; height: 26px; margin-block: -4px; display: grid; place-items: center;
+  background: transparent; border: 0; border-radius: 6px; padding: 0; cursor: pointer;
+  color: var(--muted-foreground); transition: opacity 0.12s ease;
+}
+.tr-open:hover { background: color-mix(in oklch, var(--muted-foreground) 12%, transparent); color: var(--foreground); }
+.tr-open:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+
+/* ---------- Center panel primary action button ---------- */
+/* Prototype: h=28, border-radius=6, padding="0 10px", font-weight=400, icon 12px.
+   Must override shadcn Button defaults (h-9, rounded-md 10px, px-4, font-medium 500). */
+.ce-btn-primary {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border: 1px solid var(--primary);
+  font-family: var(--font-inter);
+  font-size: 12px;
+  font-weight: 400;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  gap: 6px;
+}
+.ce-btn-primary svg { width: 12px; height: 12px; }
+.ce-btn-primary:hover {
+  filter: brightness(1.08);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+/* ---------- Quick-add card ---------- */
+.qa {
+  margin: 10px 0 14px;
+  padding: 10px 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.qa[data-focused="true"] {
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--primary) 30%, transparent);
+  border-color: color-mix(in oklch, var(--primary) 50%, transparent);
+}
+.qa-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ---------- Center panel chip toolbar ---------- */
+.ce-chip {
+  height: 24px; padding: 0 9px;
+  display: inline-flex; align-items: center; gap: 5px;
+  background: transparent;
+  border: 1px solid color-mix(in oklch, var(--border) 55%, transparent);
+  border-radius: 5px;
+  color: var(--muted-foreground); font: inherit; font-size: 11.5px; cursor: pointer;
+}
+.ce-chip.is-on {
+  background: color-mix(in oklch, var(--primary) 12%, transparent);
+  border-color: color-mix(in oklch, var(--primary) 30%, transparent);
+  color: var(--primary);
+}
+.ce-chip:hover { color: var(--foreground); border-color: var(--border); }
+
+/* ---------- Detail panel (right panel full rewrite) ---------- */
+.detail {
+  background: var(--card);
+  border-left: 1px solid color-mix(in oklch, var(--border) 55%, transparent);
+  display: flex; flex-direction: column;
+  min-width: 0; height: 100%;
+}
+.detail-head {
+  height: 44px; padding: 0 14px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid color-mix(in oklch, var(--border) 55%, transparent);
+  flex-shrink: 0;
+}
+.detail-breadcrumb {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted-foreground);
+  letter-spacing: 0.03em;
+}
+.detail-breadcrumb .dp-id { color: var(--primary); }
+.detail-head-actions { display: flex; gap: 2px; }
+.dp-icon-btn {
+  width: 26px; height: 26px; display: grid; place-items: center;
+  background: transparent; border: 0; border-radius: 5px; cursor: pointer;
+  color: var(--muted-foreground);
+}
+.dp-icon-btn:hover { background: color-mix(in oklch, var(--muted-foreground) 10%, transparent); color: var(--foreground); }
+
+.detail-body { flex: 1; overflow-y: auto; padding: 16px 18px 40px; }
+
+.dp-title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.dp-check { width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid var(--muted-foreground); background: transparent; padding: 0; cursor: pointer; display: grid; place-items: center; flex-shrink: 0; }
+.dp-title {
+  flex: 1; border: 0; outline: 0; background: transparent;
+  font: inherit; font-size: 16px; font-weight: 600;
+  letter-spacing: -0.01em; color: var(--foreground); padding: 0;
+}
+
+.dp-chips { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 16px; }
+
+.dp-section { margin-top: 16px; }
+.dp-label {
+  font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.1em;
+  color: var(--muted-foreground); margin-bottom: 5px;
+  text-transform: uppercase;
+}
+.dp-label-row { display: flex; align-items: center; justify-content: space-between; }
+.dp-sub-count {
+  font-family: var(--font-mono); font-size: 10.5px;
+  color: var(--muted-foreground); font-variant-numeric: tabular-nums;
+}
+
+.dp-notes {
+  background: color-mix(in oklch, var(--muted-foreground) 5%, transparent);
+  border: 1px solid color-mix(in oklch, var(--border) 55%, transparent);
+  border-radius: 6px;
+  padding: 11px 13px;
+  font-family: var(--font-serif); font-size: 13.5px; line-height: 1.6;
+  color: var(--foreground);
+  max-height: 280px; overflow-y: auto;
+  white-space: pre-wrap; word-break: break-word;
+  cursor: text;
+}
+.dp-notes p { margin: 0; }
+.dp-notes p + p { margin-top: 10px; }
+.dp-empty { color: color-mix(in oklch, var(--muted-foreground) 55%, transparent); font-style: italic; }
+.dp-notes-textarea {
+  width: 100%;
+  background: color-mix(in oklch, var(--muted-foreground) 5%, transparent);
+  border: 1px solid color-mix(in oklch, var(--primary) 35%, transparent);
+  border-radius: 6px;
+  padding: 11px 13px;
+  font-family: var(--font-serif); font-size: 13.5px; line-height: 1.6;
+  color: var(--foreground);
+  max-height: 280px; min-height: 120px;
+  resize: vertical; outline: 0;
+  white-space: pre-wrap; word-break: break-word;
+}
+
+.dp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.dp-field {
+  padding: 8px 10px;
+  border: 1px solid color-mix(in oklch, var(--border) 55%, transparent);
+  border-radius: 6px;
+  background: color-mix(in oklch, var(--muted-foreground) 3%, transparent);
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+  font: inherit;
+  font-size: 13px;
+}
+.dp-field:hover {
+  border-color: color-mix(in oklch, var(--primary) 35%, transparent);
+  background: color-mix(in oklch, var(--primary) 4%, transparent);
+}
+.dp-field-val {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px; color: var(--foreground);
+  display: flex; align-items: center; gap: 5px;
+}
+.dp-field-val.is-empty { color: color-mix(in oklch, var(--muted-foreground) 55%, transparent); }
+
+.dp-subs { display: flex; flex-direction: column; gap: 4px; }
+.dp-sub {
+  display: flex; align-items: center; gap: 9px;
+  padding: 5px 8px; border-radius: 5px;
+  font-size: 12.5px;
+}
+.dp-sub:hover { background: color-mix(in oklch, var(--muted-foreground) 10%, transparent); }
+.dp-sub.is-done .dp-sub-title { text-decoration: line-through; color: var(--muted-foreground); }
+.dp-sub-add {
+  display: flex; align-items: center; gap: 5px;
+  background: transparent;
+  border: 1px dashed var(--border);
+  border-radius: 5px;
+  padding: 5px 8px; color: var(--muted-foreground);
+  font: inherit; font-size: 10.5px; cursor: pointer;
+  margin-top: 2px; justify-content: center;
+  font-family: var(--font-mono);
+}
+.dp-sub-add:hover { border-color: var(--primary); color: var(--primary); }
+
+.dp-tags { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.dp-tag-add {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 18px; padding: 0 7px;
+  background: transparent;
+  border: 1px dashed var(--border);
+  border-radius: 9px;
+  color: var(--muted-foreground); font: inherit; font-size: 10.5px; cursor: pointer;
+  font-family: var(--font-mono);
+}
+.dp-tag-add:hover { border-color: var(--primary); color: var(--primary); }
+
+.dp-meta {
+  margin-top: 24px; padding-top: 12px;
+  border-top: 1px solid color-mix(in oklch, var(--border) 55%, transparent);
+  font-family: var(--font-mono);
+  font-size: 10.5px; color: var(--muted-foreground);
+  display: flex; flex-direction: column; gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.dp-meta span { color: var(--foreground); }
+
+.detail-empty {
+  height: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 24px; text-align: center;
+  font-size: 13px; color: var(--muted-foreground);
+}
+
+/* ---------- What's New (Settings > What's New + new-build popup) ---------- */
+/* Releases are separated by hairlines, not boxed: the settings panel is already
+   a card. On wide pages the version/date sit in a left column so the eye can
+   run down the versions; on phones they stack above the notes. */
+.wn-release {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 20px 0;
+  border-top: 1px solid color-mix(in oklch, var(--border) 55%, transparent);
+}
+.wn-release:first-child { border-top: 0; padding-top: 4px; }
+.wn-meta {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: 4px 10px; min-width: 0;
+}
+@media (min-width: 640px) {
+  .wn-page .wn-release { grid-template-columns: 150px minmax(0, 1fr); gap: 28px; }
+  .wn-page .wn-meta { flex-direction: column; align-items: flex-start; gap: 5px; }
+}
+.wn-version {
+  margin: 0;
+  font-size: 16px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+.wn-date {
+  font-size: 12.5px; color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+/* Outline status tag (style guide §6). */
+.wn-tag {
+  display: inline-flex; align-items: center;
+  height: 18px; padding: 0 6px;
+  font-family: var(--font-mono); font-size: 9.5px; font-weight: 500;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--primary);
+  border: 1px solid color-mix(in oklch, var(--primary) 55%, transparent);
+  border-radius: 4px;
+}
+.wn-sections { display: grid; gap: 18px; min-width: 0; }
+.wn-section-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.wn-section-head h4 {
+  margin: 0; white-space: nowrap;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.wn-section-line { flex: 1; height: 1px; background: color-mix(in oklch, var(--border) 55%, transparent); }
+.wn-section-count {
+  font-size: 11px; color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.wn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.wn-item {
+  position: relative; padding-left: 16px;
+  font-size: 13.5px; line-height: 1.55; color: var(--foreground);
+  text-wrap: pretty;
+}
+.wn-item::before {
+  content: ""; position: absolute; left: 2px; top: 0.6em;
+  width: 5px; height: 5px; border-radius: 50%;
+  background: color-mix(in oklch, var(--muted-foreground) 60%, transparent);
+}
+/* New things carry the accent; fixes stay neutral. */
+.wn-features .wn-item::before { background: var(--primary); }
+.wn-none, .wn-empty { margin: 0; font-size: 13px; color: var(--muted-foreground); }
+
+/* Popup: fixed head and foot, notes scroll between them. */
+.wn-dialog {
+  display: flex; flex-direction: column; gap: 0;
+  padding: 0; overflow: hidden;
+  max-height: min(85vh, 720px);
+  border-radius: 8px;
+  border: 1px solid color-mix(in oklch, var(--border) 70%, transparent);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 18px 40px -16px rgba(15,23,42,0.28);
+}
+.wn-dialog-head {
+  padding: 20px 52px 14px 22px;
+  border-bottom: 1px solid color-mix(in oklch, var(--border) 55%, transparent);
+}
+.wn-dialog-title {
+  font-family: var(--font-serif);
+  font-size: 19px; font-weight: 300; line-height: 1.2;
+  text-transform: lowercase; letter-spacing: -0.01em;
+  color: var(--foreground);
+}
+.wn-dialog-desc { margin-top: 6px; font-size: 13px; line-height: 1.5; color: var(--muted-foreground); }
+.wn-dialog-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 22px 6px; }
+.wn-in-dialog .wn-release { padding: 16px 0; }
+.wn-in-dialog .wn-release:first-child { padding-top: 0; }
+.wn-dialog-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 22px;
+  border-top: 1px solid color-mix(in oklch, var(--border) 55%, transparent);
+  background: color-mix(in oklch, var(--muted-foreground) 4%, var(--background));
+}
+.wn-link {
+  display: inline-flex; align-items: center; min-height: 32px;
+  font-size: 13px; color: var(--muted-foreground);
+  text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px;
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+.wn-link:hover { color: var(--foreground); text-decoration-color: currentColor; }
+.wn-done {
+  height: 32px; padding: 0 16px;
+  font: inherit; font-size: 13px; font-weight: 500;
+  color: var(--primary-foreground); background: var(--primary);
+  border: 1px solid var(--primary); border-radius: 6px; cursor: pointer;
+  transition: filter 0.15s ease;
+}
+.wn-done:hover { filter: brightness(1.08); }
+.wn-done:focus-visible, .wn-link:focus-visible {
+  outline: 2px solid var(--ring); outline-offset: 2px;
+}
+@media (max-width: 639px) {
+  .wn-dialog-head { padding: 18px 48px 12px 18px; }
+  .wn-dialog-body { padding: 14px 18px 4px; }
+  .wn-dialog-foot { padding: 10px 18px; }
+  .wn-done, .wn-link { min-height: 40px; height: 40px; }
+}
+
+/* Safe area insets for iOS */
+@supports (padding: max(0px)) {
+  .safe-area-pb {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+  .safe-area-pt {
+    padding-top: max(0.5rem, env(safe-area-inset-top));
+  }
+}

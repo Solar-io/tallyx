@@ -1,0 +1,13 @@
+"Date: 2026-12-20+0000"
+"Version: 7.1"
+"Status: 
+0 Normal
+1 Completed
+2 Archived"
+"Folder Name","List Name","Title","Kind","Tags","Content","Is Check list","Start Date","Due Date","Reminder","Repeat","Priority","Status","Created Time","Completed Time","Order","Timezone","Is All Day","Is Floating","Column Name","Column Order","View Mode","taskId","parentId"
+"Personal","Errands","Buy milk","TEXT","food, weekly","Semi-skimmed","N","2027-01-09T23:00:00+0000","2027-01-09T23:00:00+0000","","","5","0","2026-12-01T09:00:00+0000","","1","Europe/Amsterdam","true","false","","","list","1",""
+"Personal","Errands","Pack bag","CHECKLIST","","▪Passport
+▫Charger","Y","","","","","3","0","2026-12-01T09:00:00+0000","","2","Europe/Amsterdam","false","false","","","list","2",""
+"","Work","Ship report","TEXT","","","N","2027-01-12T14:00:00+0000","2027-01-12T14:00:00+0000","","RRULE:FREQ=WEEKLY","1","0","2026-12-01T09:00:00+0000","","3","America/New_York","false","false","","","list","3",""
+"","Work","Draft outline","TEXT","","","N","","","","","0","2","2026-12-01T09:00:00+0000","2026-12-05T10:30:00+0000","4","America/New_York","false","false","","","list","4","3"
+"","Inbox","Call mum","TEXT","","","N","","","","","0","0","2026-12-01T09:00:00+0000","","5","Europe/Amsterdam","false","false","","","list","5",""

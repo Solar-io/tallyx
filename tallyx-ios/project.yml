@@ -1,0 +1,161 @@
+name: Tallyx
+options:
+  bundleIdPrefix: io.tallyx
+  deploymentTarget:
+    iOS: "17.0"
+  xcodeVersion: "27.1"
+  generateEmptyDirectories: true
+
+# Server URLs, Supabase credentials and DEVELOPMENT_TEAM come from Config/Tallyx.xcconfig
+# (overridden by the gitignored Config/Local.xcconfig; see Config/Local.xcconfig.example).
+configFiles:
+  Debug: Config/Tallyx.xcconfig
+  Release: Config/Tallyx.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+
+packages:
+  TallyxCore:
+    path: TallyxCore
+  # Vendored devsync (scripts/vendor-devsync-swift.sh). TallyxCore depends on it; the tests use its types directly.
+  Devsync:
+    path: Vendor/devsync
+
+targets:
+  Tallyx:
+    type: application
+    platform: iOS
+    sources:
+      - TallyxApp
+    dependencies:
+      - package: TallyxCore
+    settings:
+      base:
+        INFOPLIST_FILE: TallyxApp/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: $(TALLYX_BUNDLE_ID)
+        MARKETING_VERSION: "1.0.2"
+        CURRENT_PROJECT_VERSION: 4
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_PREVIEWS: YES
+    info:
+      path: TallyxApp/Info.plist
+      properties:
+        CFBundleDisplayName: Tallyx
+        CFBundleName: Tallyx
+        CFBundleShortVersionString: "1.0.2"
+        CFBundleVersion: "4"
+        TallyxDevServerURL: $(TALLYX_DEV_SERVER_URL)
+        TallyxProdServerURL: $(TALLYX_PROD_SERVER_URL)
+        TallyxSupabaseURL: $(TALLYX_SUPABASE_URL)
+        TallyxSupabaseAnonKey: $(TALLYX_SUPABASE_ANON_KEY)
+        # Device library sync (D3). An empty relay URL offers the shared relay ("off" offers none). An empty
+        # web origin means the LAN host allows none until the user adds one in Settings.
+        TallyxRelayURL: $(TALLYX_RELAY_URL)
+        TallyxWebOrigin: $(TALLYX_WEB_ORIGIN)
+        # Report a problem. Empty in a source build: it sends nothing and only copies the text.
+        TallyxReportEndpoint: $(TALLYX_REPORT_ENDPOINT)
+        TallyxReportPublicKey: $(TALLYX_REPORT_PUBKEY)
+        TallyxReportKeyID: $(TALLYX_REPORT_KEY_ID)
+        TallyxReportSigningKey: $(TALLYX_REPORT_HMAC)
+        NSLocalNetworkUsageDescription: Tallyx syncs your tasks with your other devices on this Wi-Fi network.
+        NSBonjourServices:
+          - _devsync._tcp
+        NSCameraUsageDescription: Tallyx scans the pairing code shown on your other device.
+        UIAppFonts:
+          - SpaceGrotesk-Medium.ttf
+          - SpaceGrotesk-Bold.ttf
+          - JetBrainsMono-Regular.ttf
+          - JetBrainsMono-Medium.ttf
+          - JetBrainsMono-SemiBold.ttf
+          - HankenGrotesk-Regular.ttf
+          - HankenGrotesk-Medium.ttf
+        UILaunchStoryboardName: LaunchScreen
+        # Phone-first app: declare full-screen so iPad doesn't require all four
+        # interface orientations (clears the App Store "all interface orientations
+        # must be supported unless the app requires full screen" validation warning).
+        # iPhone rotation behavior is unchanged.
+        UIRequiresFullScreen: true
+        # SwiftUI lifecycle app — SwiftUI manages scenes. Do NOT declare a
+        # UISceneDelegateClassName (no SceneDelegate class exists); a bogus one
+        # crashes scene-session setup on device (OS_dispatch_mach_msg _setContext:).
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        CFBundleURLTypes:
+          - CFBundleURLName: $(TALLYX_BUNDLE_ID)
+            CFBundleURLSchemes:
+              - tallyx
+        LSApplicationQueriesSchemes:
+          - tallyx
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: false
+          NSAllowsLocalNetworking: true
+        UIBackgroundModes:
+          - fetch
+          - remote-notification
+
+  TallyxTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: TallyxTests
+        excludes:
+          - "*.xcodeproj"
+    dependencies:
+      - target: Tallyx
+      - package: TallyxCore
+      - package: Devsync
+        product: DevsyncCore
+      - package: Devsync
+        product: DevsyncClient
+      - package: Devsync
+        product: DevsyncHost
+    settings:
+      base:
+        INFOPLIST_FILE: TallyxTests/Info.plist
+
+  # Needs a local relay and a fresh app per test: run with scripts/ios-ui-tests.sh.
+  TallyxUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: TallyxUITests
+    dependencies:
+      - target: Tallyx
+      - package: TallyxCore
+      - package: Devsync
+        product: DevsyncClient
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Tallyx
+
+schemes:
+  TallyxUITests:
+    build:
+      targets:
+        Tallyx: all
+        TallyxUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - name: TallyxUITests
+          parallelizable: false
+  Tallyx:
+    build:
+      targets:
+        Tallyx: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - TallyxTests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

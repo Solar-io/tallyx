@@ -1,0 +1,28 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "The Tallyx window: named Tallyx commands only. No core, file or shell permissions.",
+  "windows": ["main"],
+  "permissions": [
+    "allow-desktop-info",
+    "allow-open-external",
+    "allow-quit-ready",
+    "allow-backup-libraries",
+    "allow-backup-list",
+    "allow-backup-read",
+    "allow-backup-write",
+    "allow-backup-remove",
+    "allow-backup-folder",
+    "allow-backup-folder-pick",
+    "allow-backup-folder-clear",
+    "allow-backup-reveal",
+    "allow-notify",
+    "allow-notify-permission",
+    "allow-notify-status",
+    "allow-connect",
+    "allow-mcp-reply",
+    "allow-lan-host-start",
+    "allow-lan-host-stop",
+    "allow-lan-host-remove"
+  ]
+}

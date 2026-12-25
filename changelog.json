@@ -1,0 +1,227 @@
+{
+  "releases": [
+    {
+      "version": "0.3.7",
+      "date": "2026-12-25",
+      "features": [],
+      "fixes": [
+        "Copy, select all and other ⌘ or Ctrl shortcuts no longer complete, archive or star the open task.",
+        "Clicking Enter a code puts the cursor in the code box.",
+        "In a short window, the reminder and date pickers scroll, so Done stays reachable."
+      ]
+    },
+    {
+      "version": "0.3.6",
+      "date": "2026-12-25",
+      "features": [
+        "Settings > Backup & Restore exports every task, list, tag, date and note to a CSV that opens in a spreadsheet and imports back into Tallyx."
+      ],
+      "fixes": [
+        "Deleting a task, list or tag on one device no longer discards changes made to it on another. The changed version is kept and marked \"(deleted, edit kept)\".",
+        "Esc clears a selection of tasks, and the shortcut list says \"j or ↓\".",
+        "The user guide no longer promises note formatting or completing a parent by itself, and describes Planned as it is.",
+        "The layout no longer switches from Simple to Full after joining sync, receiving tasks or Start clean.",
+        "On a self-hosted server, the sign-in screen no longer says a code was sent when the address may not be allowed.",
+        "With more than 500 tasks, the counts and Select all now cover all of them.",
+        "Report a problem now sends from the Mac app, and the result scrolls into view.",
+        "Tallyx now says when notifications are off, so reminders will not show, and how to turn them on.",
+        "A half-typed task title, new or renamed, is no longer lost on reload.",
+        "In a narrow window the task title keeps its room and the star stays on screen: less needed columns are left out until the window is wider."
+      ]
+    },
+    {
+      "version": "0.3.5",
+      "date": "2026-12-25",
+      "features": [],
+      "fixes": [
+        "On iPhone, the Website and Privacy Policy links in Settings now open tallyx.io, and the Auto Sync, Sync on Launch and Background Sync switches, which did nothing, are gone.",
+        "Pressing Return in a task's title now saves it. Deleting a task while its title or notes are still being saved no longer shows an error, and Undo brings back what you typed."
+      ]
+    },
+    {
+      "version": "0.3.4",
+      "date": "2026-12-25",
+      "features": [
+        "Settings has a new Help page: a log you can read and save, and Start clean, which keeps your old tasks set aside. Sync, backup and save failures now say what to do, and a crash shows a recovery screen.",
+        "Two Macs can now sync on your own network with no internet and no iPhone: turn on Sync through this Mac in Where your tasks live, then pair the other Mac or your iPhone with the code. The hosting Mac needs to be awake with Tallyx open.",
+        "Not a date? Click the date in the preview under the new-task box (tap it on iPhone) and the words stay in the title.",
+        "Deleting or archiving now offers Undo: tasks, subtasks, several at once, and lists. The browser pop-up asking to confirm a delete is gone. On iPhone, deleting a task offers Undo."
+      ],
+      "fixes": [
+        "On a self-hosted server, deleting a task only ever removes your own subtasks with it.",
+        "On a self-hosted server, deleting a task that has subtasks now works; it was refused.",
+        "Saving the iPhone task form now changes only what you edited, so a due date, completion, priority or tag changed on another device while the form was open stays.",
+        "If the same task's notes or title are changed on two devices before they sync, both are now kept: the other text appears as a copy of the task marked \"(conflict copy)\". Update all your devices to get this.",
+        "Saving a title or note you were still typing when another device's text arrived now keeps both: the arrived text goes into a copy of the task. Saving the iPhone's task form no longer replaces a newer title or note you did not touch.",
+        "Restoring a backup in a new browser no longer switches from the Simple layout to the full table.",
+        "Restoring a CSV backup with \"replace\" can no longer lose your tasks. A bad or cut-off file is refused, a restore that fails changes nothing, and a safety backup of what you had is kept first.",
+        "Restoring a backup on a new install now brings back completed and archived example tasks, and says so when nothing in the file could be read."
+      ]
+    },
+    {
+      "version": "0.3.3",
+      "date": "2026-12-25",
+      "features": [],
+      "fixes": [
+        "Lists longer than 500 tasks now say how many are not shown and load them.",
+        "A note you are typing is no longer lost when you press Escape or reload.",
+        "The phone menu is readable in light mode.",
+        "Quick add keeps weekday names that are part of a title, such as \"Friday Night Lights\". A weekday sets the date at the end of the text, before a time, or after on, by or due.",
+        "A renamed task keeps its new name when you press Escape."
+      ]
+    },
+    {
+      "version": "0.3.2",
+      "date": "2026-12-24",
+      "features": [
+        "Settings, About now shows the licences of the third-party software in the app."
+      ],
+      "fixes": []
+    },
+    {
+      "version": "0.3.1",
+      "date": "2026-12-24",
+      "features": [
+        "The iPhone app has a new app ID, so it installs beside an older build instead of updating it. Before deleting the older one, move your tasks: turn on sync there and join from the new app.",
+        "Report a problem or send an idea from the iPhone app, in Settings, About.",
+        "Choose what shows on screen in Settings, Layout. Start from Simple (a clean list with due dates) or Full (the table with everything), then switch columns, the controls above the list and the task details panel on or off. Your current layout stays until you change it."
+      ],
+      "fixes": [
+        "In the Mac app a task's details now show when you click it, and the app can sync with your iPhone over your own Wi-Fi. The sync screen no longer says iPhone sync is coming.",
+        "The filter button above the list now works: show only important tasks, only overdue ones, or both.",
+        "In a small window, clicking a task now opens its details over the list instead of off the edge of the screen. In the full table the star is no longer cut off while details are open, overdue dates fit their column, and phones no longer show a leftover strip of headings above the tasks.",
+        "You can now remove a lost device even when you are at the limit of synced libraries.",
+        "Tasks with subtasks now show how many are done and an arrow to open them right in the list.",
+        "Sync now uses a Tallyx address, relay.tallyx.io, and the sign-in code email comes from Tallyx."
+      ]
+    },
+    {
+      "version": "0.3.0",
+      "date": "2026-12-24",
+      "features": [
+        "Connect my AI: a new settings page for letting an assistant such as Claude add and change your tasks in the Mac app. With a Tallyx server, assistants can now tag tasks, list upcoming ones and include overdue tasks correctly.",
+        "See your devices by name, remove one you no longer use, and scan the pairing code in Safari too.",
+        "Tallyx now shows a short notice about warranty, backups and privacy on first run, and Settings, About has a Report a problem form that never includes your tasks.",
+        "Reminders on your open tasks now come across when you import from TickTick. Tallyx keeps one reminder per task, and leaves out ones that have already passed unless the task repeats.",
+        "Repeating tasks from TickTick and Todoist now import as repeating tasks, and you can choose the Todoist backup zip without unzipping it.",
+        "iPhone: sync your devices with an emailed code, or join with the code from another device. The Sync and devices screen lists your devices and lets you remove one.",
+        "Joining from another device waits until your whole library has arrived, and can bring the tasks already on that device.",
+        "Tallyx is now a Mac app: download it, drag it to Applications and open it. It works without a network, keeps running when you close the window so reminders still arrive, and backs up your tasks by itself.",
+        "On the Mac, if Tallyx ever opens empty and this computer has a backup, it offers to bring your tasks back. You can also choose a second backup folder.",
+        "A brand-new library now starts with a few short examples of what you can type into the add box. Delete them any time; they do not come back.",
+        "Sync my devices: turn it on with your email, then add each other device by scanning or pasting a code. Nothing is sent until you turn it on.",
+        "The Mac app now tells you when a new version is out, with a button to download it. You can switch this off in Settings, What's New."
+      ],
+      "fixes": [
+        "Automatic backups no longer delete your fullest backup after a data loss, and an emptied Tallyx no longer overwrites the latest backup with nothing.",
+        "A self-hosted server that signs people in by email code now starts with docker compose without any Supabase settings.",
+        "Completing or un-completing a task with a reminder no longer raises errors behind the scenes, and a library on your device no longer asks a server about tasks it does not have.",
+        "A task repeating every other week on Saturday no longer comes back after one week.",
+        "On iPhone, joining with a code that names another sync address or a local network host asks every time, and leaves your tasks behind unless you turn on bringing them.",
+        "On iPhone, joining from another device now tells you it worked instead of just returning to Today, and the bring-along switch says \"1 task\" for a single task.",
+        "When you have as many synced libraries as allowed, Tallyx now says you reached the limit of 4 instead of saying the sync service is full.",
+        "The Mac app now shows Sync my devices under Settings, so you can turn sync on.",
+        "A reminder on a repeating task now carries over to the next one, the same time before the due date.",
+        "The sidebar now says your tasks are synced between devices, matching the rest of the sync screens.",
+        "Joining with a code that names another sync address or a local network host now asks every time, and leaves your tasks behind unless you tick the box. Entering the code again while a library is still downloading uses the address you confirmed.",
+        "Joining with a code that names an unfamiliar sync address or network host now asks first and leaves your tasks behind unless you tick the box. Your sign-in email is only sent to this app's own sync service, or one you choose under Advanced."
+      ]
+    },
+    {
+      "version": "0.2.5",
+      "date": "2026-12-23",
+      "features": [
+        "New Archived view: find archived tasks and restore them.",
+        "Import your tasks from Todoist, TickTick, Microsoft To Do (through an Outlook CSV) or any CSV file, in Settings > Import. You see what will be added first, and importing a file again does not duplicate it.",
+        "Search now finds tasks by their notes and tags as well as their titles."
+      ],
+      "fixes": [
+        "Adding a subtask takes one click, and typing a space no longer marks the parent task done.",
+        "Tasks can no longer be linked to or reorder another person's categories, tags or tasks.",
+        "Someone else can no longer lock you out of email-code sign-in by requesting or guessing codes for your address.",
+        "Task titles are no longer shown by the server health page to people who are not signed in.",
+        "Task search from an assistant works again, and the start command for running without sign-in is corrected.",
+        "With sign-in turned off, other websites can no longer read or change your tasks.",
+        "With no-login mode the web app now saves tasks on the server, so MCP and other browsers see them. A browser that already holds its own tasks keeps showing them.",
+        "Quick add now understands dates like \"dec 30\" or \"1/15\", \"in 3 days\", a time after a date (\"friday 3pm\" sets a reminder) and repeats like \"every monday\" or \"every 2 weeks\". Text such as \"4*4\" or \"1/2 inch\" stays in the title.",
+        "Quick add keeps words like #42 in the title. Only the name of one of your lists is read as a list.",
+        "Reminder webhooks must be Discord webhooks, push notifications go only to browser push services, and a slow one no longer stalls other reminders.",
+        "Searching a list or All tasks now finds subtasks, and a search with no matches says so.",
+        "CSV export, restore from CSV and Discord settings are hidden when Tallyx runs without a server.",
+        "The settings button now opens settings in the no-account web app instead of a missing page.",
+        "New accounts on a Supabase server now need a verified email address on the allowed list. Existing accounts keep working.",
+        "Updated a bundled library with a known security problem."
+      ]
+    },
+    {
+      "version": "0.2.4",
+      "date": "2026-11-29",
+      "features": [
+        "With no server set up, Tallyx now opens straight into a private library stored on this device. It needs no account, makes no network requests, repeats tasks as you complete them, and shows reminders while the app is open.",
+        "If you run your own Tallyx server, people can now sign in with their email and a 6-digit code sent to them, instead of needing a Supabase and GitHub account.",
+        "Task rows can now be lightly shaded by priority: faint red for high and faint orange for medium are on by default. In Settings, Appearance, Priority Shading you can turn each priority's shading on or off and pick its color, with a preview; the tint always stays faint, finished and selected rows are never tinted, and changes show straight away.",
+        "Under the hood: tasks can now sync between your devices through an encrypted relay you control. Nothing changes until you turn it on; the pairing screens arrive in a following update.",
+        "Sync your tasks between devices through an encrypted relay. In Settings, Where your tasks live, turn on the relay, then pair another device by scanning its QR code or typing the recovery code. The sidebar and Settings show how sync is going and offer Retry if it stops. You can rename the library, turn sync off on one device, or delete the relay copy.",
+        "Tallyx can now be built as a plain set of files that any web host serves, and Settings has a new page, Where your tasks live, that lists where your tasks can be kept.",
+        "Tallyx on the web can keep a copy on a device on your own network as well as the relay, so your tasks sync over Wi-Fi even when the internet is down. A device that lost its relay access can pair again with a code, and a lost device can be removed with a new code."
+      ],
+      "fixes": [
+        "A self-hosted server with an API key now has to name the account that key acts as (TALLYX_API_KEY_USER_EMAIL), and refuses to start with a clear message when it is missing, instead of falling back to a built-in address.",
+        "Choosing the Tallyx Slate theme now saves instead of showing \"Failed to save\" when signed in to a Tallyx server.",
+        "In the device-only library, tasks made repeating from the task editor now repeat and un-complete correctly, and the app no longer tries to reach a server for reminders or sessions.",
+        "Quick add no longer creates a task with an empty title when you press Enter right after typing.",
+        "Quick add now understands !high, !medium (or !med) and !low, and the sidebar in the device-only app shows your task library instead of a signed-in user.",
+        "Tallyx on the web can join an iPhone's library with no relay at all. A pairing code that carries only the phone's Wi-Fi address is accepted, and your tasks sync over the local network alone, with status that says so."
+      ]
+    },
+    {
+      "version": "0.2.3",
+      "date": "2026-11-19",
+      "features": [],
+      "fixes": [
+        "Opening Tallyx while another tab is busy refreshing your sign-in no longer leaves the app stuck on Loading or sends you back to the sign-in page.",
+        "Completing a task no longer resets its priority, importance or tags."
+      ]
+    },
+    {
+      "version": "0.2.2",
+      "date": "2026-11-16",
+      "features": [
+        "Tallyx on the web can now back up your tasks to a folder on your computer. In Settings, Backup, choose a folder and a dated copy of your tasks, lists and tags is saved a few seconds after anything changes (the newest 30 are kept, nothing older than 30 days). Browsers that cannot pick a folder keep the backups in private browser storage, and Download backup saves a copy to disk. You can also restore from a backup: it only adds what is missing and never deletes or overwrites anything.",
+        "Tallyx now opens with no network. Reload the page, or open it fresh, while offline and you see your tasks and can keep editing; the edits are sent when you are back online. A new version is picked up the next time you load the app while online.",
+        "Tallyx on the web now keeps working without a connection. You can add, edit, finish, star, move and delete tasks, lists and tags while offline: each change shows immediately, is saved safely in your browser and is sent to the server in order once you are back online, even after a reload. A small indicator in the sidebar shows Synced, how many changes are waiting, or Offline. If you sign out with changes that have not synced, Tallyx asks first. A change to something that was deleted on another device is dropped with a notice. Finishing a repeating task offline shows it finished right away, and its next repeat appears after sync."
+      ],
+      "fixes": [
+        "Finishing a repeating task from a client that reports when it was finished now dates the next repeat from that real time, and finishing an already finished task changes nothing. This prepares Tallyx for working offline.",
+        "Backups no longer stay paused after you close the tab: your first click or keypress asks the browser to let Tallyx write to the backup folder again, and a \"Backups paused\" chip in the sidebar reconnects with one click. Anything changed while paused is saved in the next backup. Tallyx can now also be installed as an app, which keeps folder access permanently."
+      ]
+    },
+    {
+      "version": "0.2.1",
+      "date": "2026-11-16",
+      "features": [
+        "Tallyx on the web now keeps a full copy of your tasks, lists and tags in your browser and shows your views from it, so they open instantly. It fills in once on first load and stays up to date as you and your other devices make changes. Nothing looks different yet, and editing still needs a connection.",
+        "Tallyx's server now keeps a change log of every task, category and tag edit and delete. It is the groundwork for working offline and syncing later, and nothing looks different yet."
+      ],
+      "fixes": [
+        "Tallyx no longer re-stamps every synced task, category and tag as just updated, so your unsynced edits are no longer overwritten by older server copies."
+      ]
+    },
+    {
+      "version": "0.2.0",
+      "date": "2026-11-02",
+      "features": [
+        "Sort a list by a second field as well as the first, and sort tasks by how long they will take.",
+        "Select every task in the current view at once, give a whole selection the same due date, and right-click a selection to act on all of it.",
+        "New tasks are due today unless you pick another date, and a leading \"remind me to\" is left out of the title.",
+        "In the iPhone app, add a task by voice with Siri or the Shortcuts app.",
+        "See what's new in Settings, and get a summary after each update."
+      ],
+      "fixes": [
+        "Shift-click now selects every task between the last one you clicked and this one, and Cmd- or Ctrl-click no longer highlights the task's text.",
+        "A repeating task no longer ends up with two open copies, and completing its last open copy always schedules the next one.",
+        "Releasing the right mouse button no longer picks an item from the menu it just opened."
+      ]
+    }
+  ]
+}

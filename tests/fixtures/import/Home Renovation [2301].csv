@@ -1,0 +1,10 @@
+﻿TYPE,CONTENT,DESCRIPTION,PRIORITY,INDENT,AUTHOR,RESPONSIBLE,DATE,DATE_LANG,TIMEZONE,DURATION,DURATION_UNIT,DEADLINE,DEADLINE_LANG
+meta,view_style=list,,,,,,,,,,,,
+task,Order paint @errands @home,"Two tins, matte",1,1,Alice (1),,2026-12-24,en,Europe/Berlin,,,,
+note,"Ask for ""eggshell"" finish",,,,Alice (1),,,,,,,,
+task,Pick the colour,,4,2,Alice (1),,,,,,,,
+task,Water plants,,4,1,Alice (1),,every monday,en,Europe/Berlin,,,,
+,,,,,,,,,,,,,
+section,Kitchen,,,,,,,,,,,,
+task,Fit the sink,,2,1,Alice (1),,2027-01-05 14:30,en,Europe/Berlin,,,,
+task,Email bob@example.com,,3,1,Alice (1),,,,,,,2027-02-01,en

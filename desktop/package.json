@@ -1,0 +1,8 @@
+{
+  "name": "tallyx-desktop-build",
+  "private": true,
+  "description": "Build tool for the desktop app. The app's own dependencies are the repo root's.",
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

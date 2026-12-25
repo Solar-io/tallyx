@@ -1,0 +1,31 @@
+// Shared build settings for Tallyx. Safe defaults only: no secrets, no personal hosts.
+//
+// To point the app at your own server and Supabase project, copy
+// Config/Local.xcconfig.example to Config/Local.xcconfig (gitignored) and edit it.
+// Local.xcconfig is included last, so its values win.
+//
+// NOTE: in an xcconfig, "//" starts a comment, so URLs are written as https:/$()/host.
+
+TALLYX_DEV_SERVER_URL = http:/$()/localhost:5350
+TALLYX_PROD_SERVER_URL = https:/$()/tallyx.example.com
+TALLYX_SUPABASE_URL = https:/$()/your-project.supabase.co
+TALLYX_SUPABASE_ANON_KEY =
+
+// Bundle identifier. Change it to one you own to sign and install the app yourself.
+TALLYX_BUNDLE_ID = io.tallyx.app
+
+// Apple Developer Team ID used for code signing (leave empty to pick a team in Xcode).
+DEVELOPMENT_TEAM =
+
+// Device library sync (D3). An empty relay URL offers the shared relay (nothing is sent until you turn sync
+// on); "off" offers none. An empty web origin means the LAN host allows none until one is added in Settings.
+TALLYX_RELAY_URL =
+TALLYX_WEB_ORIGIN =
+
+// Report a problem (Settings, About). All four or none; empty means reports are only copied as text.
+TALLYX_REPORT_ENDPOINT =
+TALLYX_REPORT_PUBKEY =
+TALLYX_REPORT_KEY_ID =
+TALLYX_REPORT_HMAC =
+
+#include? "Local.xcconfig"

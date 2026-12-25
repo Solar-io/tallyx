@@ -1,0 +1,8 @@
+TweetNaCl 20140427 (tweetnacl.c, tweetnacl.h), by Daniel J. Bernstein, Tanja Lange, Peter Schwabe and others
+(https://tweetnacl.cr.yp.to/): public domain.
+
+BLAKE2b reference code (blake2b-ref.c, blake2.h, blake2-impl.h), Copyright 2012 Samuel Neves <sneves@dei.uc.pt>:
+CC0 1.0 Universal (http://creativecommons.org/publicdomain/zero/1.0), or at your option the OpenSSL licence or
+the Apache License 2.0.
+
+The glue around them (sealedbox.c), Copyright solar.io: GPL-3.0-or-later.
