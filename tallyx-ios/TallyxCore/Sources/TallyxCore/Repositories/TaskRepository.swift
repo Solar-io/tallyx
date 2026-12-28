@@ -431,11 +431,13 @@ public final class TaskRepository: ObservableObject {
         var failedCount = 0
         var lastError: Error?
 
-        // Sync creates
-        for entity in createList {
+        // Sync creates, parents first: the server gives a new task its own id, and a subtask has to name that one.
+        for entity in createList.filter({ $0.parentTaskId == nil }) + createList.filter({ $0.parentTaskId != nil }) {
             do {
                 taskLog.info("Creating task: \(entity.title)")
                 let dto = try await createTask(createDTOFrom(entity))
+                let localId = entity.id
+                for child in createList where child.parentTaskId == localId { child.parentTaskId = dto.id }
                 entity.id = dto.id
                 entity.syncStatus = .synced
                 entity.lastSyncedAt = Date()
@@ -591,8 +593,13 @@ public final class TaskRepository: ObservableObject {
         return result
     }
 
+    /// nil when the task does not repeat.
+    private func recurrenceText(_ value: AnyCodable?) -> String? {
+        value?.value is [String: Any] ? value?.jsonText : nil
+    }
+
     private func createEntity(from dto: TaskDTO) -> TaskEntity {
-        TaskEntity(
+        let entity = TaskEntity(
             id: dto.id,
             title: dto.title,
             notes: notesFromAnyCodable(dto.notes),
@@ -613,6 +620,8 @@ public final class TaskRepository: ObservableObject {
             createdAt: dateFromAnyCodableRequired(dto.createdAt),
             updatedAt: dateFromAnyCodableRequired(dto.updatedAt)
         )
+        entity.recurrence = recurrenceText(dto.recurrence)
+        return entity
     }
 
     /// Applies server DTO scalar fields onto `entity`, writing ONLY the fields whose
@@ -674,6 +683,9 @@ public final class TaskRepository: ObservableObject {
         let newParentTaskId = dto.parentTaskId
         if entity.parentTaskId != newParentTaskId { entity.parentTaskId = newParentTaskId; changed = true }
 
+        let newRecurrence = recurrenceText(dto.recurrence)
+        if entity.recurrence != newRecurrence { entity.recurrence = newRecurrence; changed = true }
+
         // Unparseable server updatedAt: leave the local value alone (never stamp "now").
         if let newUpdatedAt = ServerDate.parse(dto.updatedAt), entity.updatedAt != newUpdatedAt {
             entity.updatedAt = newUpdatedAt
@@ -705,11 +717,13 @@ public final class TaskRepository: ObservableObject {
             isImportant: entity.isImportant,
             categoryId: entity.category?.id,
             parentTaskId: entity.parentTaskId,
-            tagIds: entity.tags.map { $0.id }
+            tagIds: entity.tags.map { $0.id },
+            recurrence: entity.recurrence.flatMap(AnyCodable.init(jsonText:))
         )
     }
 
-    private func updateDTOFrom(_ entity: TaskEntity) -> TaskUpdateDTO {
+    /// Public for the tests, which check what a push sends.
+    public func updateDTOFrom(_ entity: TaskEntity) -> TaskUpdateDTO {
         // Server expects dueDate as YYYY-MM-DD, reminderAt as ISO8601 datetime
         let dateOnlyFormatter = DateFormatter()
         dateOnlyFormatter.dateFormat = "yyyy-MM-dd"
@@ -729,7 +743,8 @@ public final class TaskRepository: ObservableObject {
             isArchived: entity.isArchived,
             categoryId: entity.category?.id,
             parentTaskId: entity.parentTaskId,
-            sortOrder: entity.sortOrder
+            sortOrder: entity.sortOrder,
+            recurrence: entity.recurrence.flatMap(AnyCodable.init(jsonText:))
         )
     }
 }

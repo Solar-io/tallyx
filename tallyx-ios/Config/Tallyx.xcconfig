@@ -11,6 +11,10 @@ TALLYX_PROD_SERVER_URL = https:/$()/tallyx.example.com
 TALLYX_SUPABASE_URL = https:/$()/your-project.supabase.co
 TALLYX_SUPABASE_ANON_KEY =
 
+// YES offers "Sign in to a Tallyx server" on a new install. Only for a build whose server you run; an
+// install that already has an account keeps the button either way.
+TALLYX_SERVER_SIGN_IN =
+
 // Bundle identifier. Change it to one you own to sign and install the app yourself.
 TALLYX_BUNDLE_ID = io.tallyx.app
 

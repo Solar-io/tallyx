@@ -13,7 +13,7 @@ export default function SettingsLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="w-full flex items-start justify-center py-8 min-h-screen bg-muted/20">
+    <div data-settings-page className="w-full flex items-start justify-center py-8 min-h-screen bg-muted/20">
       <div
         className="w-full max-w-4xl bg-background"
         style={{

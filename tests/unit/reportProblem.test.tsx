@@ -81,6 +81,14 @@ describe('what a report holds', () => {
     expect(await later.count()).toBe(0);
   });
 
+  it('says the server is limiting reports, not that it could not be reached', async () => {
+    const { settings } = await keys();
+    const outbox = new Outbox(new MemoryOutboxStore(), () => Date.now());
+    const out = await sendReport(input, settings, { outbox, fetch: vi.fn(async () => new Response('{}', { status: 429 })) });
+    expect(out).toEqual({ ok: true, message: 'Too many reports right now. Your report is saved and will be sent later.' });
+    expect(await outbox.count()).toBe(1);
+  });
+
   it('writes the same facts as copyable text', () => {
     expect(reportText({
       ...input,
@@ -89,6 +97,16 @@ describe('what a report holds', () => {
       'Tallyx problem report\nVersion: 1.2.3\nPlatform: web; test\n\nit broke\n\nRecent errors:\n- 2026-01-02T03:04:05.000Z [window] TypeError at page-0a1b.js:2:30',
     );
     expect(diagnostics([]).recentErrors).toEqual([]);
+  });
+});
+
+describe('a report when storage never answers', () => {
+  it('stops waiting and says to copy the text instead', async () => {
+    const { settings } = await keys();
+    const outbox = { enqueue: () => new Promise<never>(() => {}) } as unknown as Outbox;
+    const fetch = vi.fn(async () => { throw new TypeError('offline'); });
+    const out = await sendReport(input, settings, { outbox, fetch, queueWaitMs: 20 });
+    expect(out).toEqual({ ok: false, message: 'Could not send it, or save it to send later. Use Copy report text to keep it.' });
   });
 });
 

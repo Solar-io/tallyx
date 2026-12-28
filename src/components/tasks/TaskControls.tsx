@@ -5,6 +5,7 @@ import { visibleSelectionState } from '@/lib/taskSelection';
 import type { ListFilter } from '@/lib/listFilter';
 import { useUIStore } from '@/stores/uiStore';
 import { useLayoutStore } from '@/stores/layoutStore';
+import type { TaskView } from '@/types';
 import { cn } from '@/lib/utils';
 import {
   DropdownMenu,
@@ -59,8 +60,14 @@ interface TaskControlsProps {
   onSelectAll: () => void;
 }
 
+const OWN_ORDER_LABELS: Partial<Record<TaskView, string>> = {
+  completed: 'Finished',
+  today: 'Important first',
+  reminders: 'Reminder time',
+};
+
 export function TaskControls({ visibleTaskIds, total, onSelectAll }: TaskControlsProps) {
-  const { currentView, getViewSettings, setViewSorting, setViewSecondarySorting, setViewGrouping, listFilter, setListFilter, selectedTaskIds, clearTaskSelection } = useUIStore();
+  const { currentView, selectedCategoryId, getViewSettings, setViewSorting, setViewSecondarySorting, setViewGrouping, listFilter, setListFilter, selectedTaskIds, clearTaskSelection } = useUIStore();
   const above = useLayoutStore((s) => s.layout.above);
   const drawn = visibleSelectionState(visibleTaskIds, selectedTaskIds);
   const selectionState = drawn === 'all' && total > visibleTaskIds.length ? 'some' : drawn;
@@ -78,7 +85,11 @@ export function TaskControls({ visibleTaskIds, total, onSelectAll }: TaskControl
   const currentSortOrder2 = currentViewSettings.sortOrder2 || 'asc';
   const sort2Label = SORT2_OPTIONS.find((o) => o.value === currentSort2)?.label || 'None';
 
-  const sortLabel = SORT_OPTIONS.find((o) => o.value === currentSort)?.label || 'Manual';
+  // These views have their own default order, so it is not called Manual there (a list keeps Manual).
+  const ownOrder = selectedCategoryId ? undefined : OWN_ORDER_LABELS[currentView];
+  const optionLabel = (o: typeof SORT_OPTIONS[number]) =>
+    o.value === 'sortOrder' && ownOrder ? ownOrder : o.label;
+  const sortLabel = optionLabel(SORT_OPTIONS.find((o) => o.value === currentSort) ?? SORT_OPTIONS[0]);
   const groupLabel = GROUP_OPTIONS.find((o) => o.value === currentGroup)?.label || 'None';
 
   const activeFilters = FILTER_OPTIONS.filter((o) => listFilter[o.key]);
@@ -144,7 +155,7 @@ export function TaskControls({ visibleTaskIds, total, onSelectAll }: TaskControl
           <DropdownMenuRadioGroup value={currentSort} onValueChange={handleSortChange}>
             {SORT_OPTIONS.map((option) => (
               <DropdownMenuRadioItem key={option.value} value={option.value}>
-                {option.label}
+                {optionLabel(option)}
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>

@@ -80,6 +80,10 @@ public final class TaskEntity {
     public var archivedAt: Date?
     public var sortOrder: Double
     public var parentTaskId: String?
+    /// The repeat rule, as the JSON text the web app stores; read it through `repeatPattern`. Added after
+    /// 1.0.2 (4): `SwiftDataDevsyncStore.load` fills it in for a library an older build wrote. In server mode
+    /// nil also means "not known yet" and the text `null` is a rule switched off here (`EntityWriter`).
+    public var recurrence: String? = nil
     public var createdAt: Date
     public var updatedAt: Date
 
@@ -174,8 +178,8 @@ public struct TaskDTO: Codable, Sendable {
     public let tags: [TagDTO]?
     public let attachments: [AttachmentDTO]?
 
-    // Additional fields from API that we can ignore
     public let recurrence: AnyCodable?
+    // Additional fields from API that we can ignore
     public let subtaskSettings: AnyCodable?
 }
 
@@ -255,6 +259,18 @@ public struct AnyCodable: Codable, Sendable {
     public var intValue: Int? {
         value as? Int
     }
+
+    /// From and to JSON text, for a field stored as such (`TaskEntity.recurrence`).
+    public init?(jsonText: String) {
+        guard let v = try? JSONDecoder().decode(AnyCodable.self, from: Data(jsonText.utf8)) else { return nil }
+        self = v
+    }
+
+    public var jsonText: String? {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return (try? encoder.encode(self)).flatMap { String(data: $0, encoding: .utf8) }
+    }
 }
 
 // MARK: - Task List Response (API wrapper)
@@ -292,6 +308,7 @@ public struct TaskCreateDTO: Codable, Sendable {
     public let categoryId: String?
     public let parentTaskId: String?
     public let tagIds: [String]?
+    public let recurrence: AnyCodable?
 
     public init(
         title: String,
@@ -305,7 +322,8 @@ public struct TaskCreateDTO: Codable, Sendable {
         isImportant: Bool? = nil,
         categoryId: String? = nil,
         parentTaskId: String? = nil,
-        tagIds: [String]? = nil
+        tagIds: [String]? = nil,
+        recurrence: AnyCodable? = nil
     ) {
         self.title = title
         self.notes = notes
@@ -319,6 +337,7 @@ public struct TaskCreateDTO: Codable, Sendable {
         self.categoryId = categoryId
         self.parentTaskId = parentTaskId
         self.tagIds = tagIds
+        self.recurrence = recurrence
     }
 }
 
@@ -337,6 +356,8 @@ public struct TaskUpdateDTO: Codable, Sendable {
     public let categoryId: String?
     public let parentTaskId: String?
     public let sortOrder: Double?
+    /// Left out when nil; an `AnyCodable` holding null switches the repeat off.
+    public let recurrence: AnyCodable?
 
     public init(
         title: String? = nil,
@@ -352,7 +373,8 @@ public struct TaskUpdateDTO: Codable, Sendable {
         isArchived: Bool? = nil,
         categoryId: String? = nil,
         parentTaskId: String? = nil,
-        sortOrder: Double? = nil
+        sortOrder: Double? = nil,
+        recurrence: AnyCodable? = nil
     ) {
         self.title = title
         self.notes = notes
@@ -368,5 +390,6 @@ public struct TaskUpdateDTO: Codable, Sendable {
         self.categoryId = categoryId
         self.parentTaskId = parentTaskId
         self.sortOrder = sortOrder
+        self.recurrence = recurrence
     }
 }

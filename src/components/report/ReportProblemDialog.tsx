@@ -4,13 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { recentErrors } from '@/lib/report/errorTap';
+import { setReportHold } from '@/lib/report/hold';
 import { diagnostics, reportText, sendReport, type ReportKind } from '@/lib/report/report';
 import { reportSettings, type ReportSettings } from '@/lib/report/settings';
 
 const FIELD = 'w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground';
 
 /** The report form. A build without settings has no Send button, only "Copy report text". */
-function ReportForm({ settings }: { settings: ReportSettings | null }) {
+function ReportForm({ settings, onSent }: { settings: ReportSettings | null; onSent?: (message: string) => void }) {
   const [kind, setKind] = useState<ReportKind>('bug');
   const [notes, setNotes] = useState('');
   const [email, setEmail] = useState('');
@@ -26,6 +27,12 @@ function ReportForm({ settings }: { settings: ReportSettings | null }) {
   useEffect(() => {
     if (status) result.current?.scrollIntoView?.({ block: 'nearest' });
   }, [status, copyText]);
+
+  useEffect(() => {
+    if (sent) return;
+    setReportHold(true);
+    return () => setReportHold(false);
+  }, [sent]);
 
   const facts = diagnostics(includeErrors ? errors : []);
   const input = { kind, notes, email: settings ? email : '', diagnostics: facts };
@@ -51,6 +58,7 @@ function ReportForm({ settings }: { settings: ReportSettings | null }) {
       const out = await sendReport(input, settings);
       setStatus(out.message);
       setSent(out.ok);
+      if (out.ok) onSent?.(out.message);
     } catch {
       setStatus('Could not send the report. Use Copy report text to keep it.');
     } finally {
@@ -108,7 +116,11 @@ function ReportForm({ settings }: { settings: ReportSettings | null }) {
   );
 }
 
-export function ReportProblemButton({ settings = reportSettings() }: { settings?: ReportSettings | null }) {
+export function ReportProblemButton({ settings = reportSettings(), onSent }: {
+  settings?: ReportSettings | null;
+  /** For a screen that goes away once the report is sent, taking the form's own message with it. */
+  onSent?: (message: string) => void;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -117,7 +129,7 @@ export function ReportProblemButton({ settings = reportSettings() }: { settings?
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[540px]">
           <DialogTitle>Report a problem</DialogTitle>
           <DialogDescription>Tell us about a problem or an idea.</DialogDescription>
-          <ReportForm settings={settings} />
+          <ReportForm settings={settings} onSent={onSent} />
         </DialogContent>
       </Dialog>
     </>

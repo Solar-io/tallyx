@@ -1,8 +1,10 @@
 import SwiftUI
+import SwiftData
+import TallyxCore
 
 /// The disclaimer as the iPhone app shows it: on first run, and from Settings, About.
 /// The same terms as the web app's (src/lib/disclaimer.ts), worded for what this app does:
-/// it has no automatic backup and its reports carry no errors. Every claim must stay true.
+/// its automatic backup stays inside the app and its reports carry no errors. Every claim must stay true.
 enum Disclaimer {
     struct Section: Identifiable {
         let title: String
@@ -27,12 +29,12 @@ enum Disclaimer {
         ),
         Section(
             title: "Your data and backups.",
-            formal: "Your tasks are stored on your own device, or on a Tallyx server if you use one, and you are solely responsible for backing them up. Software can fail, and an update, a bug or a mistake could damage or delete your data. We do not keep backups of your data and cannot recover it. The iPhone app does not back itself up; once sync is set up, Sync and devices can save a backup file. Backup files are not encrypted.",
+            formal: "Your tasks are stored on your own device and you are solely responsible for backing them up. Software can fail, and an update, a bug or a mistake could damage or delete your data. We do not keep backups of your data and cannot recover it. The iPhone app keeps backup copies by itself inside the app, which deleting the app removes; Settings, Back up and export, can also save a backup file and restore one. Backup files are not encrypted.",
             light: "Save a backup now and then, and keep it somewhere safe."
         ),
         Section(
             title: "Privacy.",
-            formal: "We cannot see the content you create in Tallyx. Where Tallyx syncs between your devices, your tasks are encrypted before they leave your device, and the sync relay stores only data it cannot read; a relay that signs you in by email learns that address. A Tallyx server is different: it holds your tasks in readable form, and whoever runs it can read them. A report you choose to send carries what you write, your email address if you type one, the app version and your platform. Tallyx sends no usage information.",
+            formal: "We cannot see the content you create in Tallyx. Where Tallyx syncs between your devices, your tasks are encrypted before they leave your device, and the sync relay stores only data it cannot read; a relay that signs you in by email learns that address. A report you choose to send carries what you write, your email address if you type one, the app version, your platform and, unless you untick them, the type and code location of recent errors, not their messages. Tallyx sends no usage information.",
             light: "Your stuff is your stuff."
         ),
         Section(
@@ -101,11 +103,16 @@ struct DisclaimerView: View {
 struct FirstRunDisclaimer: ViewModifier {
     @AppStorage(Disclaimer.acceptedKey) private var accepted = false
     @State private var shown = false
+    @Environment(\.modelContext) private var modelContext
 
     func body(content: Content) -> some View {
         content
             .onAppear { shown = !accepted }
-            .sheet(isPresented: $shown) {
+            // Reminders held back while the notice was up are scheduled once it is gone, which asks iOS then.
+            .sheet(isPresented: $shown, onDismiss: {
+                let tasks = (try? modelContext.fetch(FetchDescriptor<TaskEntity>())) ?? []
+                Task { await NotificationManager.shared.syncAllNotifications(tasks: tasks) }
+            }) {
                 NavigationStack {
                     DisclaimerView {
                         accepted = true

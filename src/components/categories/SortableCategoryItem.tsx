@@ -257,7 +257,7 @@ export function SortableCategoryItem({
         {/* Name */}
         <span className={cn(
           "flex-1 text-[12.5px] truncate",
-          isSelected ? "text-white font-medium" : "text-sidebar-foreground"
+          isSelected ? "sidebar-on-text font-medium" : "text-sidebar-foreground"
         )}>
           {category.name}
         </span>
@@ -267,7 +267,7 @@ export function SortableCategoryItem({
           <span
             className={cn(
               "text-[10.5px] font-medium ml-auto group-hover:invisible sidebar-active-count",
-              isSelected ? "text-white" : "text-sidebar-foreground/85"
+              isSelected ? "sidebar-on-text" : "text-sidebar-foreground/85"
             )}
             style={{ fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums' }}
           >

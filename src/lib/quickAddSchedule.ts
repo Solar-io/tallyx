@@ -15,6 +15,8 @@ export interface SchedulePhrase {
   start: number; // Position in the text that was searched
   end: number;
   label: string;
+  /** The words also belong to the title: they give the date and stay where they are. */
+  keep?: boolean;
 }
 
 export interface Schedule {
@@ -25,7 +27,7 @@ export interface Schedule {
 }
 
 type Match = { start: number; end: number; label: string };
-type DateMatch = Match & { date: Date };
+type DateMatch = Match & { date: Date; keep?: boolean };
 type RepeatMatch = Match & { recurrence: RecurrencePattern };
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -39,7 +41,7 @@ const MONTH =
   '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
 const YEAR = '(?:,?\\s+(20\\d\\d))?';
 /** Words allowed in front of a date; they are removed from the title with it. */
-const LEAD = `(?:\\b(on|by|due)\\s+)?(?:\\b${WEEKDAY},?\\s+)?`;
+const LEAD = `(?:\\b(on|by|due)\\s+)?(?:\\b(?:next\\s+)?${WEEKDAY},?\\s+)?`;
 const NOT_INSIDE_BEFORE = '(?<![\\w/.\\-])';
 const NOT_INSIDE_AFTER = "(?![\\w/%'’\\-]|[.:,]\\d)";
 
@@ -52,6 +54,27 @@ const REPEAT = new RegExp(
 /** A time directly after a date: "3pm", "at 3:30 pm", "15:00". A bare "3" or "3:30" is not one. */
 const TIME =
   /^,?\s+(?:at\s+)?(?:(1[0-2]|0?[1-9])(?::([0-5]\d))?\s?(am|pm)|([01]\d|2[0-3]):([0-5]\d))(?![\w:]|\s?[-–]\s?\d)/i;
+
+/**
+ * A time with no date ("call mum 6pm"): read only where it ends the text, apart from !, #, ^ and *
+ * words that were not used. "watch 9pm news" and "5 - 6pm" stay titles.
+ */
+const BARE_TIME =
+  /(?<![-–]\s?)(?:,?\s+at|,)?\s+(?:(1[0-2]|0?[1-9])(?::([0-5]\d))?\s?(am|pm)|([01]\d|2[0-3]):([0-5]\d))(?=(?:\s|[.,;!?]|[#!^*]\w+)*$)/i;
+
+/** The next time the clock reads this: today, or tomorrow once it has passed. */
+function findBareTime(text: string, now: Date): DateMatch | undefined {
+  const m = BARE_TIME.exec(text);
+  if (!m) return undefined;
+  const [raw, hour12, minute12, meridiem, hour24, minute24] = m;
+  const hours = meridiem
+    ? (Number(hour12) % 12) + (meridiem.toLowerCase() === 'pm' ? 12 : 0)
+    : Number(hour24);
+  const on = (day: Date) => setMinutes(setHours(day, hours), Number(minute12 ?? minute24 ?? 0));
+  const today = on(startOfDay(now));
+  const date = today > now ? today : on(addDays(startOfDay(now), 1));
+  return { start: m.index, end: m.index + raw.length, label: raw.replace(/^,/, '').trim(), date };
+}
 
 function findRepeat(text: string, today: Date): (RepeatMatch & { date: Date }) | undefined {
   const m = REPEAT.exec(text);
@@ -179,15 +202,30 @@ function findKeyword(text: string, today: Date): DateMatch | undefined {
     ['next month', startOfMonth(addMonths(today, 1))],
   ];
 
+  // "today"/"tomorrow" in the middle of a title, used only if nothing clearer is found.
+  let inTitle: DateMatch | undefined;
   for (const [keyword, date] of keywords) {
-    for (const m of text.matchAll(new RegExp(`(?:\\bon\\s+)?\\b${keyword}\\b`, 'gi'))) {
+    // "next friday" is the coming Friday: "next" goes with it.
+    const next = WEEKDAYS.includes(keyword) ? '(?:\\bnext\\s+)?' : '';
+    for (const m of text.matchAll(new RegExp(`(?:\\bon\\s+)?${next}\\b${keyword}\\b`, 'gi'))) {
       const end = m.index + m[0].length;
       if (WEEKDAYS.includes(keyword) && !readsAsDay(text, m.index, m[0], end)) continue;
       const label = keyword.replace(/\b\w/g, (c) => c.toUpperCase());
-      return { start: m.index, end, label, date };
+      const match = { start: m.index, end, label, date };
+      if (keyword === 'today' || keyword === 'tomorrow') {
+        // "today's numbers" is about a day, not due on it.
+        if (/^['’]/.test(text.slice(end))) continue;
+        // "tomorrow call Bo" opens with a date; "Today Show tickets" opens with a name.
+        const opens = !text.slice(0, m.index).trim() && !/^\s+\p{Lu}/u.test(text.slice(end));
+        if (!opens && !readsAsDay(text, m.index, m[0], end)) {
+          inTitle ??= { ...match, keep: true };
+          continue;
+        }
+      }
+      return match;
     }
   }
-  return undefined;
+  return inTitle;
 }
 
 /**
@@ -240,7 +278,7 @@ function findTime(text: string, from: number, date: Date): DateMatch | undefined
   return { start: from, end: from + raw.length, label: raw.trim(), date: at };
 }
 
-export function findSchedule(text: string, now: Date = new Date()): Schedule {
+export function findSchedule(text: string, now: Date = new Date(), { bareTime = true } = {}): Schedule {
   const today = startOfDay(now);
   const repeat = findRepeat(text, today);
 
@@ -255,14 +293,18 @@ export function findSchedule(text: string, now: Date = new Date()): Schedule {
     findKeyword(rest, today) ??
     findDayOfMonth(rest, today);
 
-  const dueDate = date?.date ?? repeat?.date;
+  let dueDate = date?.date ?? repeat?.date;
   const phrases: SchedulePhrase[] = [];
   if (repeat) phrases.push({ type: 'recurrence', start: repeat.start, end: repeat.end, label: repeat.label });
-  if (date) phrases.push({ type: 'dueDate', start: date.start, end: date.end, label: date.label });
+  if (date) phrases.push({ type: 'dueDate', start: date.start, end: date.end, label: date.label, keep: date.keep });
 
-  const time = dueDate
+  let time = dueDate
     ? (date && findTime(rest, date.end, dueDate)) || (repeat && findTime(rest, repeat.end, dueDate))
     : undefined;
+  if (!dueDate && bareTime) {
+    time = findBareTime(rest, now);
+    if (time) dueDate = startOfDay(time.date);
+  }
   if (time) phrases.push({ type: 'reminder', start: time.start, end: time.end, label: time.label });
 
   let recurrence = repeat?.recurrence;

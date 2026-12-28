@@ -27,7 +27,7 @@ final class LibraryModeTests: XCTestCase {
 
     private var librariesDir: URL { dir.appendingPathComponent("Libraries") }
 
-    private func makeRegistry(session: Bool = false, serverStore: URL? = nil) -> LibraryRegistry {
+    fileprivate func makeRegistry(session: Bool = false, serverStore: URL? = nil) -> LibraryRegistry {
         LibraryRegistry(
             defaults: defaults,
             supportDirectory: dir,
@@ -38,7 +38,7 @@ final class LibraryModeTests: XCTestCase {
 
     /// Writes a server-mode store holding 3 tasks, 2 categories and 1 tag, as an existing install would.
     @discardableResult
-    private func seedServerStore() throws -> URL {
+    fileprivate func seedServerStore() throws -> URL {
         let url = dir.appendingPathComponent("default.store")
         let schema = Schema([TaskEntity.self, CategoryEntity.self, TagEntity.self])
         let container = try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: url)])
@@ -56,7 +56,7 @@ final class LibraryModeTests: XCTestCase {
         return url
     }
 
-    private func counts(_ container: ModelContainer) throws -> (tasks: Int, categories: Int, tags: Int) {
+    fileprivate func counts(_ container: ModelContainer) throws -> (tasks: Int, categories: Int, tags: Int) {
         let ctx = container.mainContext
         return (
             try ctx.fetchCount(FetchDescriptor<TaskEntity>()),
@@ -65,7 +65,7 @@ final class LibraryModeTests: XCTestCase {
         )
     }
 
-    private func hooks(_ pushes: @escaping () -> Void = {}) -> ServerHooks {
+    fileprivate func hooks(_ pushes: @escaping () -> Void = {}) -> ServerHooks {
         ServerHooks(push: { pushes() }, fullSync: {})
     }
 
@@ -277,5 +277,66 @@ final class LibraryModeTests: XCTestCase {
         try session.switchTo(.server)
         XCTAssertEqual(seen.count, 2)
         XCTAssertEqual(seen.last, .server)
+    }
+}
+
+// MARK: - Whose store it is, and what set-aside lists are called
+
+extension LibraryModeTests {
+    private func serverSession(rows: Bool = true) throws -> (LibraryRegistry, LibrarySession) {
+        let store = rows ? try seedServerStore() : dir.appendingPathComponent("default.store")
+        let registry = makeRegistry(session: true, serverStore: store)
+        return (registry, LibrarySession(registry: registry, server: hooks(), onActivate: { _, _ in }))
+    }
+
+    func testRowsOfUnknownOwnerAreSetAsideNotHandedToWhoeverSignsIn() throws {
+        let (registry, session) = try serverSession()
+        // upgraded while signed out: the first look finds nobody
+        registry.claimServerStore(restoredUserId: nil)
+        // a later launch, with somebody else signed in by now, proves nothing
+        registry.claimServerStore(restoredUserId: "account-b")
+
+        XCTAssertTrue(try session.adoptServerAccount("account-b"))
+        XCTAssertEqual(try counts(session.container).tasks, 0)
+        XCTAssertEqual(registry.unconfirmedServerCopies.count, 1, "kept, and the person can say it is theirs")
+
+        try session.useUnconfirmedCopy(try XCTUnwrap(registry.unconfirmedServerCopies.first))
+        XCTAssertEqual(try counts(session.container).tasks, 3)
+        XCTAssertEqual(registry.unconfirmedServerCopies, [])
+    }
+
+    func testTheAccountSignedInAtUpgradeKeepsItsRowsAndGetsThemBackAfterAnother() throws {
+        let (registry, session) = try serverSession()
+        registry.claimServerStore(restoredUserId: "account-a")
+
+        XCTAssertFalse(try session.adoptServerAccount("account-a"))
+        XCTAssertEqual(try counts(session.container).tasks, 3)
+
+        XCTAssertTrue(try session.adoptServerAccount("account-b"))
+        XCTAssertEqual(try counts(session.container).tasks, 0)
+        XCTAssertEqual(registry.unconfirmedServerCopies, [], "it is known to be account-a's, so not offered to others")
+        XCTAssertEqual(registry.setAsideFolders.count, 1, "kept, not deleted")
+
+        XCTAssertTrue(try session.adoptServerAccount("account-a"))
+        XCTAssertEqual(try counts(session.container).tasks, 3)
+        XCTAssertEqual(registry.setAsideFolders.count, 0)
+    }
+
+    func testAnEmptyStoreIsSimplyTaken() throws {
+        let (registry, session) = try serverSession(rows: false)
+        XCTAssertFalse(try session.adoptServerAccount("account-a"))
+        XCTAssertEqual(registry.serverStoreOwner, "account-a")
+        XCTAssertEqual(registry.setAsideFolders, [])
+    }
+
+    func testTwoListsSetAsideInOneMinuteDoNotReadTheSame() async throws {
+        let registry = makeRegistry()
+        let session = LibrarySession(registry: registry, server: hooks(), onActivate: { _, _ in })
+        let now = Date(timeIntervalSince1970: 1_798_300_000)
+        try await session.startClean(now: now)
+        try await session.startClean(now: now)
+        let names = registry.deviceLibraries.filter { $0.setAside == true }.map(\.name)
+        XCTAssertEqual(names.count, 2)
+        XCTAssertEqual(Set(names).count, 2, "\(names)")
     }
 }

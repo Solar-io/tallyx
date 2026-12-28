@@ -27,6 +27,20 @@ public struct RecurrencePattern: Equatable, Sendable {
         self.baseOnCompletion = baseOnCompletion
     }
 
+    /// The web's JSON form: absent parts are left out.
+    public var json: JSON {
+        var o: [Key: JSON] = ["pattern": .string(pattern), "interval": .number(Double(interval))]
+        if let endDate { o["endDate"] = .string(endDate) }
+        if let weekDays { o["weekDays"] = .array(weekDays.map { .number(Double($0)) }) }
+        switch monthDay {
+        case .day(let d): o["monthDay"] = .number(Double(d))
+        case .last: o["monthDay"] = .string("last")
+        case nil: break
+        }
+        if let baseOnCompletion { o["baseOnCompletion"] = .bool(baseOnCompletion) }
+        return .object(o)
+    }
+
     /// Reads the web's JSON form. nil when it is not an object with a pattern and an interval.
     public init?(json: JSON) {
         guard let o = json.objectValue, let p = o["pattern"]?.stringValue, let i = o["interval"]?.safeInt else { return nil }

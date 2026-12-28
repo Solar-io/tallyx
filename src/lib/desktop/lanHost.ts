@@ -5,8 +5,11 @@ import { desktopInvoke, isDesktop } from './bridge';
  * listen for one library's mailbox, and to stop. The library key stays in the page.
  */
 export interface LanHostControl {
-  /** Listen (or go on listening) for this mailbox. `port` is the one used before, or 0. */
-  start(o: { mailboxId: string; authKey: string; port: number }): Promise<{ port: number; name: string }>;
+  /**
+   * Listen (or go on listening) for this mailbox. `port` is the one used before, or 0. `origins` are
+   * the web pages allowed to connect; a different list restarts the listener.
+   */
+  start(o: { mailboxId: string; authKey: string; port: number; origins?: string[] }): Promise<{ port: number; name: string }>;
   stop(): Promise<void>;
   /** Delete the host's copy of this library. */
   remove(mailboxId: string): Promise<void>;

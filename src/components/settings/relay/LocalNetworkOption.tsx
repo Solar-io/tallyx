@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import type { LanStatus } from '@/lib/localdb/engine';
 import { announceRestart } from '@/lib/devsync/announce';
-import { RelayUrlError, validateLanUrl } from '@/lib/devsync/pairing';
+import { isLoopbackHost, normalizeLanInput, RelayUrlError, validateLanUrl } from '@/lib/devsync/pairing';
 import { readLanUrl, writeLanUrl } from '@/lib/devsync/store';
 import { currentPageCrypto, syncContextProblem } from '@/lib/devsync/syncContext';
 import { syncedAgo } from '@/components/sync/relayStatus';
@@ -16,19 +16,13 @@ import { StatusTag } from './StatusTag';
 import { withLibraryDb } from './libraryActions';
 
 /**
- * The "Devices on your local network" row (D4_DESIGN section 5). It adds a local network host (for
- * example the Tallyx app on an iPhone) to a relay library, so the two sync over Wi-Fi with no internet.
+ * The "Devices on your local network" row (D4_DESIGN section 5). It adds a host (for example the
+ * Tallyx app on an iPhone, or a Mac behind an https address) to a synced library.
  *
- * Chromium only. The first request to a private address from an https page makes the browser ask
+ * A plain http host is Chromium only. The first request to a private address from an https page makes the browser ask
  * "allow local network access"; that is why connecting starts from a click, and a denied permission
  * is named instead of failing silently (spike A2-0).
  */
-
-/** The address with a scheme, as a person types it: `192.168.1.20:8765` or `http://192.168.1.20:8765`. */
-export function normalizeLanInput(raw: string): string {
-  const t = raw.trim();
-  return /^[a-z]+:\/\//i.test(t) ? t : `http://${t}`;
-}
 
 /** Chromium-based browsers (Chrome, Edge, Brave, Chromium) ask for local network access; other browsers do not offer LAN here. */
 export function supportsLocalNetwork(ua: string = navigator.userAgent): boolean {
@@ -45,10 +39,25 @@ async function localNetworkPermission(): Promise<string> {
   }
 }
 
-/** One request to the host from this click: this is where the browser asks for permission. `no-cors` so a missing CORS allowance does not read as "blocked". */
-async function probeHost(url: string): Promise<void> {
-  await fetch(`${url}/v1/info`, { mode: 'no-cors', cache: 'no-store', targetAddressSpace: 'local' } as RequestInit);
+/**
+ * One request to the host from this click. A plain http host: this is where the browser asks for
+ * permission, and `no-cors` so a missing CORS allowance does not read as "blocked". An https host is
+ * asked as the sync will ask it, so a web page the host does not allow is refused here.
+ * `targetAddressSpace: 'local'` means another machine on the network: Chromium fails a request that
+ * says so and lands on this computer, so a loopback host is asked without it.
+ */
+export async function probeHost(url: string): Promise<void> {
+  if (url.startsWith('http:')) {
+    const space = isLoopbackHost(new URL(url).hostname) ? {} : { targetAddressSpace: 'local' };
+    await fetch(`${url}/v1/info`, { mode: 'no-cors', cache: 'no-store', ...space } as RequestInit);
+  } else if (!(await fetch(`${url}/v1/info`, { cache: 'no-store' })).ok) {
+    throw new Error('The host did not answer');
+  }
 }
+
+/** What to tell the person when an https host did not answer this page. */
+export const refusedByHost = (): string =>
+  `The host did not answer this web page. Check the address, and that ${window.location.origin} is added under Sync through this Mac on the computer that hosts.`;
 
 function lanLine(lan: LanStatus | undefined, now: number): string {
   if (!lan) return 'Connecting';
@@ -61,7 +70,13 @@ function lanLine(lan: LanStatus | undefined, now: number): string {
   }
 }
 
-export function LocalNetworkOption({ libraryId, relayOn }: { libraryId: string | null; relayOn: boolean }) {
+export function LocalNetworkOption({ libraryId, relayOn, relayAvailable = true }: {
+  libraryId: string | null;
+  /** The library in use syncs (by a relay, a host, or both). */
+  relayOn: boolean;
+  /** False in a copy set up with no sync service: a library is then joined with a code. */
+  relayAvailable?: boolean;
+}) {
   const [lanUrl, setLanUrl] = useState<string | undefined>(undefined);
   const [loaded, setLoaded] = useState(false);
   const [input, setInput] = useState('');
@@ -100,9 +115,14 @@ export function LocalNetworkOption({ libraryId, relayOn }: { libraryId: string |
       setError(e instanceof RelayUrlError ? e.message : 'That address cannot be used');
       return;
     }
+    const plain = url.startsWith('http:');
+    if (plain && !supported) {
+      setError('This browser reaches only a host with an https address.');
+      return;
+    }
     setBusy('connect');
     try {
-      if ((await localNetworkPermission()) === 'denied') {
+      if (plain && (await localNetworkPermission()) === 'denied') {
         throw new Error('Local network access is blocked for this site. Allow it in the site settings, then try again.');
       }
       await probeHost(url);
@@ -110,9 +130,10 @@ export function LocalNetworkOption({ libraryId, relayOn }: { libraryId: string |
       announceRestart(libraryId);
       setLanUrl(url);
       setInput('');
-      toast.success('Connected to the local network host');
+      toast.success('Connected to the host');
     } catch (e) {
       setError(e instanceof Error && e.message.startsWith('Local network') ? e.message
+        : !plain ? refusedByHost()
         : 'The host did not answer. Check the address, that it is on this network, and that local network access is allowed for this site.');
     } finally {
       setBusy(null);
@@ -144,24 +165,26 @@ export function LocalNetworkOption({ libraryId, relayOn }: { libraryId: string |
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium text-foreground">Devices on your local network</div>
           <div className="text-muted-foreground mt-0.5" style={{ fontSize: '13px' }}>
-            Keep a copy on each of your devices and sync between them without leaving your network. Works with online
-            sync as well, and carries on when the internet is down.
+            Keep a copy on each of your devices and sync between them without leaving your network.{' '}
+            {relayAvailable ? 'Works with online sync as well, and carries on' : 'Carries on'} when the internet is down.
           </div>
           <div className="text-muted-foreground mt-1" style={{ fontSize: '12px' }} data-testid="lan-plain-http">
-            The local connection is plain http and is not encrypted. Task contents are sealed before they leave this device.
+            A connection to an http address is plain and not encrypted. Task contents are sealed before they leave this device.
           </div>
         </div>
         {inUse && <StatusTag tone="accent" testId="lan-in-use">In use</StatusTag>}
-        {!supported && <StatusTag tone="muted">Not available in this browser</StatusTag>}
+        {!supported && !inUse && <StatusTag tone="muted">https hosts only in this browser</StatusTag>}
       </div>
 
       {!relayOn && (
         <p className="text-muted-foreground mt-3 border-t border-border/60 pt-3" style={{ fontSize: '13px' }}>
-          Turn on Sync my devices first. The local network host then syncs alongside it.
+          {relayAvailable
+            ? 'Turn on Sync my devices first. The local network host then syncs alongside it.'
+            : 'To join a library, enter its code below with the address of the computer that hosts it.'}
         </p>
       )}
 
-      {relayOn && supported && loaded && !inUse && (
+      {relayOn && loaded && !inUse && (
         <form
           className="mt-3 space-y-3 border-t border-border/60 pt-3"
           method="post"
@@ -181,7 +204,7 @@ export function LocalNetworkOption({ libraryId, relayOn }: { libraryId: string |
               className="h-9 w-full max-w-sm rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
             />
             <p className="text-muted-foreground" style={{ fontSize: '12px' }}>
-              The address the Tallyx host on your network shows. {isDesktop() ? 'macOS may then ask' : 'Your browser then asks'} to allow local network access.
+              The address the Tallyx host on your network shows, or its https address. {isDesktop() ? 'macOS may then ask' : 'Your browser then asks'} to allow local network access.
             </p>
           </div>
           {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
@@ -191,7 +214,7 @@ export function LocalNetworkOption({ libraryId, relayOn }: { libraryId: string |
         </form>
       )}
 
-      {relayOn && supported && inUse && (
+      {relayOn && inUse && (
         <div className="mt-3 space-y-2 border-t border-border/60 pt-3">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5" role="status" aria-live="polite" data-testid="lan-status" data-lan-state={status.lan?.state ?? 'connecting'}>
             <span className="text-sm text-foreground" data-testid="lan-status-text">{lanLine(status.lan, now)}</span>

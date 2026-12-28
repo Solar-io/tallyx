@@ -7,7 +7,9 @@ tasks are stored on your own computer, the app works without the internet, and y
 use the list if you want it to.
 
 Type the way you think and Tallyx fills in the rest: `call mum tomorrow 5pm` sets a date and a
-reminder, `report !high *30m` sets priority and time needed, `water plants every week` repeats.
+reminder, `report !high *30m` sets priority and time needed, `water plants every week` repeats, and
+`#name` files it in a list or adds a tag that you already have. The web, Mac and iPhone apps read the
+same things.
 
 ## Install on a Mac
 
@@ -55,12 +57,17 @@ In Tallyx, open **Settings**, then **Connect my AI**, and press **Connect** next
 Code or Codex. Restart that program, then ask it to "add milk to my list". Other programs that
 support MCP can be set up there too. Tallyx itself makes no AI calls and works fine without this.
 
+Connecting works in the Mac app. To have what your assistant adds reach your iPhone, turn on sync on
+the Mac and pair the iPhone ([below](#sync-between-your-devices)); the tasks arrive when Tallyx is
+open on the phone.
+
 ## Sync between your devices
 
 Sync is off until you turn it on, in **Settings**, then **Where your tasks live**. Your tasks are
 encrypted on your device before they are sent through the relay at `relay.tallyx.io`, which
 cannot read them. The first device confirms an email address with a six-digit code; other devices
-join with a pairing code.
+join with a pairing code. Or, with no internet or email, turn on **Sync through this Mac** and your
+other devices sync over your Wi-Fi while the Mac is awake with Tallyx open.
 
 There is no iPhone app in the App Store yet. Its source is in [`tallyx-ios/`](tallyx-ios/) for
 people who build apps with Xcode.
@@ -69,8 +76,7 @@ people who build apps with Xcode.
 
 In the web, Mac or iPhone app, open **Settings**, then **About**, and press **Report a problem**. A
 report holds what you write, your email address if you type one, the app version and your platform.
-The web and Mac apps can also attach the type and code location of recent errors (not their
-messages). You see what it holds before anything goes, and it never holds your tasks or a
+It can also attach the type and code location of recent errors (not their messages). You see what it holds before anything goes, and it never holds your tasks or a
 screenshot. Official builds can send it; a copy you build yourself sends nothing and offers **Copy
 report text**.
 
@@ -86,7 +92,8 @@ npx serve out            # then open the address it prints
 ```
 
 The Mac app: `desktop/scripts/build.sh` (also needs [Rust](https://rustup.rs) and Apple's command
-line tools).
+line tools). Unless you have your own report server for "Report a problem", build it with
+`TALLYX_ALLOW_NO_REPORT=1 desktop/scripts/build.sh`.
 
 Tests: `npm run typecheck` and `npm run test:unit`. See [CONTRIBUTING.md](CONTRIBUTING.md), and
 report security problems privately as described in [SECURITY.md](SECURITY.md).
@@ -103,12 +110,10 @@ problem" (Settings, About) sends your report to us in official builds; other bui
 copy the text. There is no commitment to reply, fix or respond within any timeframe.
 *We do read what reaches us. Good ideas have a way of showing up in the next version.*
 
-**Your data and backups.** Your tasks are stored on your own device and you are solely responsible for backing them up. Software can fail, and an update, a
-bug or a mistake could damage or delete your data. We do not keep backups of your data and cannot
-recover it. The Mac app saves backup copies by itself on the Mac and can copy them to a folder you
-choose. In a browser, automatic copies stay in the browser's own storage unless you choose a
-folder, and clearing site data removes them. The iPhone app does not back itself up; once sync is
-set up it can save a backup file. Backup files are not encrypted.
+**Your data and backups.** Your tasks are stored on your own device and you are solely responsible for backing them up. Software can fail, and an update, a bug or a mistake could damage or delete your
+data. We do not keep backups of your data and cannot recover it. The Mac app saves backup copies by itself on the Mac and can copy them to a folder you choose. In a browser, automatic copies stay in
+the browser's own storage unless you choose a folder, and clearing site data removes them. The iPhone app keeps backup copies by itself inside the app, which deleting the app removes; it can also save
+a backup file when you ask it to. Backup files are not encrypted.
 *Save a backup now and then, and keep it somewhere safe.*
 
 **Privacy.** We cannot see the content you create in Tallyx. Where Tallyx syncs between your

@@ -51,6 +51,9 @@ export function SignIn({ relayUrl, explain, onToken, onCancel }: {
         <div className="space-y-1.5">
           <label htmlFor="sign-in-code" className="block text-sm font-medium text-foreground">6-digit code from the email</label>
           <input id="sign-in-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus value={code} onChange={(e) => setCode(e.target.value)} className={INPUT} />
+          <p className="text-muted-foreground" style={{ fontSize: '12px' }}>
+            Nothing arrived? Check your spam folder. If you have asked for several codes, wait an hour and try again.
+          </p>
         </div>
       )}
       {error && <p className="text-sm text-destructive" role="alert">{error}</p>}

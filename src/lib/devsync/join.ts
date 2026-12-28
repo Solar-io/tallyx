@@ -57,6 +57,8 @@ export interface JoinOptions {
   bring?: boolean;
   /** Called each time the library is found to be still on its way from another device. */
   onWaiting?: () => void;
+  /** A host address the person typed (`https://host:port`), used instead of the code's. */
+  hostUrl?: string;
   /** Stops the wait. The library stays `joining`. */
   signal?: AbortSignal;
   pollMs?: number;
@@ -92,7 +94,7 @@ function refusal(status: number, error: string): { reason: string; code?: 'devic
 
 /** Steps 1: the registry entry and the new library database, or the library that already holds this mailbox. */
 export async function beginJoin(code: string, o: JoinOptions): Promise<JoinOutcome & { resumed?: boolean }> {
-  const code0 = await readPairingCode(code, o.ownRelayUrl);
+  const code0 = await readPairingCode(code, o.ownRelayUrl, o.hostUrl);
   const keys = await deriveKeys(code0.key);
   const same = (await listLibraries()).find((l) => l.mailboxId === keys.mailboxId);
   if (same && !same.joining) {

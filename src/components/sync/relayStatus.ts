@@ -1,6 +1,7 @@
 import { libraryCapText } from '@/lib/devsync/libraryCap';
 import type { EngineStatus } from '@/lib/localdb/engine';
 import { SHARING_OFF } from '@/lib/devsync/hostWords';
+import { isDesktop } from '@/lib/desktop/bridge';
 
 /**
  * What a relay library says about its sync, in plain sentences (B2_DESIGN section 4, "Status
@@ -19,6 +20,8 @@ export interface RelayLine {
   tone: RelayTone;
   /** Offer Retry (only once sync has stopped and a retry can help). */
   retry: boolean;
+  /** This copy has turned cloud sync off under a library that used it. */
+  cloudOff?: boolean;
 }
 
 const DEFAULT_MAX = 10;
@@ -43,6 +46,7 @@ function waitingFor(s: EngineStatus): string {
  * only the delay, so the caller stamps it when the status arrives); `now` drives the countdown.
  */
 export function relayLine(s: EngineStatus, now: number, retryAt?: number): RelayLine {
+  if (s.cloudOff) return cloudOffLine(s);
   if (s.lanOnly) return lanOnlyLine(s, now, retryAt);
   const r = s.relay ?? {};
   const max = r.maxFailures ?? DEFAULT_MAX;
@@ -105,6 +109,15 @@ export function relayLine(s: EngineStatus, now: number, retryAt?: number): Relay
   }
 }
 
+/** A library that used cloud sync, in a copy that no longer has it, and with no host to sync with instead. */
+function cloudOffLine(s: EngineStatus): RelayLine {
+  const pending = s.pending > 0 ? ` · ${s.pending} pending` : '';
+  return {
+    tag: 'Cloud off', tone: 'bad', retry: false, cloudOff: true, short: `Cloud sync off${pending}`,
+    text: 'Cloud sync is turned off in this copy. Your tasks are safe on this device.',
+  };
+}
+
 /**
  * The status of a LAN-only library (no relay; the other device hosts it on the local network). Same shape
  * as `relayLine`, but it never talks of a relay and never counts attempts: the host may simply be off Wi-Fi.
@@ -130,7 +143,7 @@ export function lanOnlyLine(s: EngineStatus, now: number, retryAt?: number): Rel
       return {
         tag: 'Not reachable', tone: 'warn', retry: true,
         short: `Host not reachable${pending}`,
-        text: `Cannot reach the device that hosts this library, ${when}. Both need to be on the same Wi-Fi, and the one that hosts must be awake with Tallyx open.`,
+        text: `Cannot reach the device that hosts this library, ${when}. Both need to be on the same Wi-Fi, and the one that hosts must be awake with Tallyx open.${webPageNote()}`,
       };
     }
     case 'offline':
@@ -143,6 +156,13 @@ export function lanOnlyLine(s: EngineStatus, now: number, retryAt?: number): Rel
       return { tag: 'Up to date', tone: 'ok', retry: false, short: 'Up to date', text: ago ? `Last synced ${ago} over the local network` : 'In sync with the device that hosts this library' };
     }
   }
+}
+
+/** A browser cannot tell "host not there" from "host no longer allows this page", so name both. */
+function webPageNote(): string {
+  return typeof window === 'undefined' || isDesktop()
+    ? ''
+    : ` It must also still allow ${window.location.origin} under Sync through this Mac.`;
 }
 
 function formatSeconds(secs: number): string {

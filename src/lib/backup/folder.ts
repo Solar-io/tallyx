@@ -23,7 +23,7 @@ export interface DirLike {
   entries(): AsyncIterable<[string, { kind: string }]>;
 }
 
-async function writeText(dir: DirLike, name: string, text: string): Promise<void> {
+export async function writeText(dir: DirLike, name: string, text: string): Promise<void> {
   const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
   await w.write(text);
   await w.close();

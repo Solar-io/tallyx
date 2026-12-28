@@ -324,6 +324,16 @@ describe('device writes that set recurrence always leave the row in a series', (
     expect((await rows(store)).filter((t) => !t.isCompleted && t.id !== task.id)).toHaveLength(0);
   });
 
+  it('a repeat cleared and then set again makes the next one', async () => {
+    const { store, ctx } = await boot();
+    const { task } = await createTaskLocal(ctx, { title: 'Again', dueDate: today, recurrence: DAILY });
+    await updateTaskLocal(ctx, task.id, { recurrence: null });
+    await updateTaskLocal(ctx, task.id, { recurrence: DAILY });
+    expect((await rows(store)).find((t) => t.id === task.id)!.seriesEndedAt).toBeNull();
+    await toggleCompleteLocal(ctx, task.id);
+    expect((await rows(store)).filter((t) => !t.isCompleted && t.title === 'Again')).toHaveLength(1);
+  });
+
   it('a restored recurring row with no series id gets one', async () => {
     const { store } = await boot();
     const file = buildBackup({

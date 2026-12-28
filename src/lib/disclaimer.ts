@@ -26,7 +26,7 @@ export const DISCLAIMER_SECTIONS: DisclaimerSection[] = [
   {
     title: 'Your data and backups.',
     formal:
-      'Your tasks are stored on your own device and you are solely responsible for backing them up. Software can fail, and an update, a bug or a mistake could damage or delete your data. We do not keep backups of your data and cannot recover it. The Mac app saves backup copies by itself on the Mac and can copy them to a folder you choose. In a browser, automatic copies stay in the browser\'s own storage unless you choose a folder, and clearing site data removes them. The iPhone app does not back itself up; once sync is set up it can save a backup file. Backup files are not encrypted.',
+      'Your tasks are stored on your own device and you are solely responsible for backing them up. Software can fail, and an update, a bug or a mistake could damage or delete your data. We do not keep backups of your data and cannot recover it. The Mac app saves backup copies by itself on the Mac and can copy them to a folder you choose. In a browser, automatic copies stay in the browser\'s own storage unless you choose a folder, and clearing site data removes them. The iPhone app keeps backup copies by itself inside the app, which deleting the app removes; it can also save a backup file when you ask it to. Backup files are not encrypted.',
     light: 'Save a backup now and then, and keep it somewhere safe.',
   },
   {

@@ -106,7 +106,16 @@ struct UndoBanner: View {
 struct MainTabView: View {
     @EnvironmentObject var syncManager: SyncManager
     @State private var selectedTab = MainTabView.launchTab
-    @State private var showingAddTask = false
+    /// What the add sheet starts from, read when + is tapped. A `.sheet(isPresented:)` closure reads the state
+    /// as it was when the body last looked, so a task added on the Important page came out unstarred.
+    private struct AddContext: Identifiable {
+        let id = UUID()
+        let categoryId: String?
+        let important: Bool
+    }
+    @State private var adding: AddContext?
+    @State private var taskPage = OpenTaskPage()
+    @Environment(\.modelContext) private var modelContext
     @State private var showingSyncError = false
 
     // Persisted filter selections
@@ -116,6 +125,7 @@ struct MainTabView: View {
     // Browse quick navigation
     @State private var showBrowseImportant = false
     @State private var showBrowseReminders = false
+    @State private var showBrowseCompleted = false
     @State private var showBrowseSettings = MainTabView.launchTab == Tab.browse.rawValue
 
     /// DEBUG only (`-TallyxSimOpen settings|sync`): start on Browse, where Settings opens. Release: Today.
@@ -191,6 +201,8 @@ struct MainTabView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             // Main content
+            VStack(spacing: 0) {
+            ReminderWarningBar()
             TabView(selection: $selectedTab) {
                 // Today view
                 TodayView()
@@ -205,6 +217,7 @@ struct MainTabView: View {
                     selectedListId: $selectedListId,
                     showImportant: $showBrowseImportant,
                     showReminders: $showBrowseReminders,
+                    showCompleted: $showBrowseCompleted,
                     showSettings: $showBrowseSettings
                 )
                     .tag(Tab.browse.rawValue)
@@ -212,6 +225,7 @@ struct MainTabView: View {
                 // Search
                 SearchView()
                     .tag(Tab.search.rawValue)
+            }
             }
 
             // Custom tab bar with FAB
@@ -242,24 +256,29 @@ struct MainTabView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 4)
                 .background(InkColor.cardSurface)
+                // a tab bar has no room to grow: its labels stop short of the largest sizes
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
 
             // Floating Action Button (centered above tab bar)
             FloatingActionButton {
-                showingAddTask = true
+                adding = AddContext(categoryId: activeListCategoryId, important: activeImportantDefault)
             }
             .offset(y: -28)
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .overlay(alignment: .top) { UndoBanner() }
-        .sheet(isPresented: $showingAddTask) {
+        .sheet(item: $adding) { context in
             QuickAddTaskView(
                 // Due-today is now the global default (2026-08-25) — was Today-tab-only.
                 defaultDueToday: true,
-                defaultCategoryId: activeListCategoryId,
-                defaultImportant: activeImportantDefault
+                defaultCategoryId: context.categoryId,
+                defaultImportant: context.important
             )
         }
+        .sheet(item: $taskPage.task) { TaskPage(id: $0.id) }
+        .environment(taskPage)
+        .onChange(of: NotificationTap.shared.taskId, initial: true) { openTappedTask() }
         .alert("Sync Error", isPresented: $showingSyncError, presenting: syncManager.syncError) { error in
             Button("OK") {
                 showingSyncError = false
@@ -272,6 +291,16 @@ struct MainTabView: View {
                 showingSyncError = true
             }
         }
+    }
+
+    /// Show the task of a tapped reminder. One deleted since then opens nothing.
+    private func openTappedTask() {
+        guard let id = NotificationTap.shared.taskId else { return }
+        NotificationTap.shared.taskId = nil
+        let found = FetchDescriptor<TaskEntity>(predicate: #Predicate { $0.id == id && !$0.isArchived })
+        guard let task = try? modelContext.fetch(found).first else { return }
+        adding = nil
+        taskPage.task = task
     }
 
     // MARK: - Tab Buttons
@@ -287,6 +316,8 @@ struct MainTabView: View {
 
                 Text(tab.title)
                     .font(.custom(InkFontFamily.spaceGroteskMedium, size: 10, relativeTo: .caption2))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity)
             .foregroundStyle(selectedTab == tab.rawValue ? InkColor.textPrimary : InkColor.textSecondary)
@@ -303,6 +334,7 @@ struct MainTabView: View {
             selectedListId: $selectedListId,
             showImportant: $showBrowseImportant,
             showReminders: $showBrowseReminders,
+            showCompleted: $showBrowseCompleted,
             showSettings: $showBrowseSettings
         ) {
             selectedTab = Tab.browse.rawValue
@@ -346,10 +378,12 @@ struct BrowseTabButton: View {
     @Binding var selectedListId: String?
     @Binding var showImportant: Bool
     @Binding var showReminders: Bool
+    @Binding var showCompleted: Bool
     @Binding var showSettings: Bool
     let onTap: () -> Void
 
-    @Query(sort: \CategoryEntity.sortOrder) private var categories: [CategoryEntity]
+    @Query(sort: [SortDescriptor(\CategoryEntity.sortOrder), SortDescriptor(\CategoryEntity.id)])
+    private var categories: [CategoryEntity]
     @Query private var allTasks: [TaskEntity]
     @State private var showPopover = false
 
@@ -368,6 +402,8 @@ struct BrowseTabButton: View {
 
                 Text("Browse")
                     .font(.custom(InkFontFamily.spaceGroteskMedium, size: 10, relativeTo: .caption2))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity)
             .foregroundStyle(isSelected ? InkColor.textPrimary : InkColor.textSecondary)
@@ -388,6 +424,7 @@ struct BrowseTabButton: View {
                 selectedListId: $selectedListId,
                 showImportant: $showImportant,
                 showReminders: $showReminders,
+                showCompleted: $showCompleted,
                 showSettings: $showSettings,
                 showPopover: $showPopover,
                 onTap: onTap
@@ -406,6 +443,7 @@ struct BrowsePopoverContent: View {
     @Binding var selectedListId: String?
     @Binding var showImportant: Bool
     @Binding var showReminders: Bool
+    @Binding var showCompleted: Bool
     @Binding var showSettings: Bool
     @Binding var showPopover: Bool
     let onTap: () -> Void
@@ -423,6 +461,7 @@ struct BrowsePopoverContent: View {
                 showImportant = true
                 showReminders = false
                 showSettings = false
+                showCompleted = false
                 selectedListId = nil
                 showPopover = false
                 onTap()
@@ -432,6 +471,7 @@ struct BrowsePopoverContent: View {
                 showReminders = true
                 showImportant = false
                 showSettings = false
+                showCompleted = false
                 selectedListId = nil
                 showPopover = false
                 onTap()
@@ -442,6 +482,7 @@ struct BrowsePopoverContent: View {
                 showImportant = false
                 showReminders = false
                 showSettings = false
+                showCompleted = true
                 showPopover = false
                 onTap()
             }
@@ -460,6 +501,7 @@ struct BrowsePopoverContent: View {
                 showImportant = false
                 showReminders = false
                 showSettings = false
+                showCompleted = false
                 showPopover = false
                 onTap()
             }
@@ -474,6 +516,7 @@ struct BrowsePopoverContent: View {
             // Settings
             popoverButton(icon: "gearshape", color: InkColor.textSecondary, title: "Settings") {
                 showSettings = true
+                showCompleted = false
                 showImportant = false
                 showReminders = false
                 selectedListId = nil
@@ -510,6 +553,7 @@ struct BrowsePopoverContent: View {
             showImportant = false
             showReminders = false
             showSettings = false
+            showCompleted = false
             showPopover = false
             onTap()
         } label: {
@@ -612,16 +656,27 @@ struct TasksTabView: View {
     }
 }
 
-// MARK: - Scheduled Tasks View (grouped by due date, sorted by priority)
+// MARK: - Scheduled Tasks View (grouped by due date, in manual order)
 
 struct ScheduledTasksView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.libraryWriter) private var writer
+    @EnvironmentObject private var session: LibrarySession
     @EnvironmentObject var syncManager: SyncManager
     @Query private var allTasks: [TaskEntity]
 
     private var activeTasks: [TaskEntity] {
-        allTasks.liveTasks().filter { task in
+        Self.listed(allTasks.liveTasks().filter { task in
             !task.isCompleted && !task.isArchived
+        })
+    }
+
+    /// An undated subtask of a task listed here is on its parent's page, and counted on its parent's row:
+    /// not listed again under No Date.
+    static func listed(_ open: [TaskEntity]) -> [TaskEntity] {
+        let ids = Set(open.map(\.id))
+        return open.filter { task in
+            task.dueDate != nil || !(task.parentTaskId.map(ids.contains) ?? false)
         }
     }
 
@@ -650,7 +705,7 @@ struct ScheduledTasksView: View {
         }
 
         return groups.map { key, value in
-            let sortedTasks = value.tasks.sorted { $0.priority.sortOrder < $1.priority.sortOrder }
+            let sortedTasks = TaskOrder.sorted(value.tasks)
             let color = dateGroupColor(for: key)
             // Use the earliest date in the group for sorting, or distant future for "No Date"
             let sortDate = value.earliestDate ?? Date.distantFuture
@@ -677,6 +732,7 @@ struct ScheduledTasksView: View {
                                 TaskRowView(task: task)
                                     .inkCardRow(position: .at(index, count: count))
                             }
+                            .onDelete { offsets in offsets.forEach { delete(group.tasks[$0]) } }
                         } header: {
                             InkGroupHeader(
                                 title: group.key,
@@ -694,6 +750,17 @@ struct ScheduledTasksView: View {
         }
         .refreshable {
             await syncManager.syncTasks()
+        }
+    }
+
+    /// Swipe to delete, as on Today: archived, with Undo.
+    private func delete(_ task: TaskEntity) {
+        let id = task.id
+        let title = task.title
+        let writer = writer
+        Task {
+            guard await session.attempt("delete the task", { try await writer.archiveTask(id: id) }) else { return }
+            UndoCenter.shared.offer("Deleted \u{201C}\(title)\u{201D}") { try await writer.unarchiveTask(id: id) }
         }
     }
 
@@ -740,9 +807,9 @@ struct RemindersTasksView: View {
     @Query private var allTasks: [TaskEntity]
 
     private var tasksWithReminders: [TaskEntity] {
-        allTasks.liveTasks().filter { task in
+        TaskOrder.sorted(allTasks.liveTasks().filter { task in
             !task.isCompleted && !task.isArchived && task.reminderAt != nil
-        }.sorted { ($0.reminderAt ?? Date.distantFuture) < ($1.reminderAt ?? Date.distantFuture) }
+        }, by: .reminder)
     }
 
     var body: some View {
@@ -784,8 +851,10 @@ struct BrowseView: View {
     @Binding var selectedListId: String?
     @Binding var showImportant: Bool
     @Binding var showReminders: Bool
+    @Binding var showCompleted: Bool
     @Binding var showSettings: Bool
-    @Query(sort: \CategoryEntity.sortOrder) private var categories: [CategoryEntity]
+    @Query(sort: [SortDescriptor(\CategoryEntity.sortOrder), SortDescriptor(\CategoryEntity.id)])
+    private var categories: [CategoryEntity]
 
     var body: some View {
         NavigationStack {
@@ -809,6 +878,18 @@ struct BrowseView: View {
                             ToolbarItem(placement: .topBarLeading) {
                                 Button {
                                     showReminders = false
+                                } label: {
+                                    Image(systemName: "chevron.left")
+                                }
+                            }
+                        }
+                } else if showCompleted {
+                    TaskListView(viewType: .completed)
+                        .navigationTitle("Completed")
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button {
+                                    showCompleted = false
                                 } label: {
                                     Image(systemName: "chevron.left")
                                 }
@@ -865,8 +946,16 @@ struct BrowseView: View {
 
                 NavigationLink {
                     TaskListView(viewType: .completed)
+                        .navigationTitle("Completed")
                 } label: {
                     browseRow(icon: "checkmark.circle.fill", iconColor: InkColor.groupToday, title: "Completed")
+                }
+
+                NavigationLink {
+                    ArchivedTasksView()
+                        .navigationTitle("Archived")
+                } label: {
+                    browseRow(icon: "archivebox.fill", iconColor: InkColor.textSecondary, title: "Archived")
                 }
             } header: {
                 Text("Filters").inkGroupHeader()
@@ -898,6 +987,8 @@ struct BrowseView: View {
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(InkColor.textMuted)
                         }
+                        // without this only the name and the arrow take a tap
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
@@ -947,13 +1038,13 @@ struct SearchView: View {
 
     private var filteredTasks: [TaskEntity] {
         guard !searchText.isEmpty else { return [] }
-        return allTasks.liveTasks().filter { task in
+        return TaskOrder.sorted(allTasks.liveTasks().filter { task in
             !task.isArchived &&
             (task.title.localizedCaseInsensitiveContains(searchText) ||
              (task.notes?.localizedCaseInsensitiveContains(searchText) ?? false) ||
              (task.category?.name.localizedCaseInsensitiveContains(searchText) ?? false) ||
              task.tags.contains { $0.name.localizedCaseInsensitiveContains(searchText) })
-        }
+        })
     }
 
     var body: some View {

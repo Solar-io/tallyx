@@ -51,9 +51,11 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
 
 interface LeftSidebarProps {
   collapsed?: boolean;
+  /** The pointer is over the header or the views, where a folded sidebar opens itself. */
+  onHoverExpand?: () => void;
 }
 
-export function LeftSidebar({ collapsed }: LeftSidebarProps) {
+export function LeftSidebar({ collapsed, onHoverExpand }: LeftSidebarProps) {
   const {
     sidebarCollapsed,
     setSidebarCollapsed,
@@ -84,7 +86,7 @@ export function LeftSidebar({ collapsed }: LeftSidebarProps) {
   const account = useAccount();
   // Device mode: say where the library lives. Its sync health is the status line above.
   const { status: syncStatus } = useEngineStatus();
-  const deviceSubtitle = account.status === 'app' && account.relay ? (syncStatus.lanOnly ? 'Synced on the local network' : 'Synced between devices') : 'On this device';
+  const deviceSubtitle = account.status === 'app' && account.relay && !syncStatus.cloudOff ? (syncStatus.lanOnly ? 'Synced on the local network' : 'Synced between devices') : 'On this device';
   const { name, subtitle, initials } = accountDisplay(account, deviceSubtitle);
 
   const isMobile =
@@ -124,8 +126,10 @@ export function LeftSidebar({ collapsed }: LeftSidebarProps) {
   return (
     <TooltipProvider delayDuration={0}>
       <div className="flex flex-col h-full">
-        {/* Header */}
+        {/* Header. Hovering it or the views opens a folded sidebar; the footer does not, as that
+            would move the theme button from under the pointer. */}
         <div
+          onMouseEnter={onHoverExpand}
           className={cn(
             'flex items-center h-11 px-[13px] border-b border-sidebar-border',
             showCollapsed ? 'justify-center' : 'justify-between',
@@ -187,14 +191,12 @@ export function LeftSidebar({ collapsed }: LeftSidebarProps) {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="search tasks"
                 className={cn(
-                  'w-full h-7 pl-8 pr-10 rounded-[6px] text-[12px] outline-none',
+                  'sidebar-search w-full h-7 pl-8 pr-10 rounded-[6px] text-[12px] outline-none',
                   'border',
                   'text-sidebar-foreground placeholder:text-sidebar-foreground/85',
                 )}
                 style={{
                   fontFamily: 'var(--font-inter)',
-                  background: 'oklch(0.322049 0.0284343 257.886)',
-                  borderColor: 'color-mix(in oklch, white 12%, transparent)',
                 }}
               />
               {searchQuery ? (
@@ -222,7 +224,7 @@ export function LeftSidebar({ collapsed }: LeftSidebarProps) {
         )}
 
         {/* Nav */}
-        <nav className="flex-1 pt-1 pb-2 overflow-y-auto">
+        <nav className="flex-1 pt-1 pb-2 overflow-y-auto" onMouseEnter={onHoverExpand}>
           {/* Views section header */}
           {!showCollapsed && <SectionHeader label="VIEWS" />}
 
@@ -254,7 +256,7 @@ export function LeftSidebar({ collapsed }: LeftSidebarProps) {
                           className={cn(
                             'h-4 w-4',
                             isActive
-                              ? 'text-white'
+                              ? 'sidebar-on-text'
                               : 'text-sidebar-foreground/70 opacity-65',
                           )}
                         />
@@ -295,7 +297,7 @@ export function LeftSidebar({ collapsed }: LeftSidebarProps) {
                     className={cn(
                       'h-4 w-4',
                       isActive
-                        ? 'text-white'
+                        ? 'sidebar-on-text'
                         : 'text-sidebar-foreground/70 opacity-65',
                     )}
                   />

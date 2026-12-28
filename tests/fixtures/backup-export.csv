@@ -1,0 +1,9 @@
+﻿Title,List,Due date,Due time,Priority,Notes,Tags,Completed,Completed on,Important,Archived,Difficulty,Duration (minutes),Reminder,Repeat,Created,Parent,ID,Parent ID,Repeat rule
+"Report, final",Work / Q1 \/ Q2,2099-01-09,09:30,high,"line one
+says ""hi""","home\; garden",no,,yes,no,hard,90,2099-01-09 08:45,"Every 2 weeks on Mon, Fri",2099-01-02 12:00,,t1,,"{""interval"":2,""pattern"":""weekly"",""weekDays"":[1,5]}"
+'=SUM(A1),,,,,,,yes,2099-01-03 16:05,no,no,,,,,2099-01-02 12:00,"Report, final",t2,t1,
+Old thing,Work,,,low,,,no,,no,yes,,,,Every month on the 22nd,2099-01-02 12:00,,t3,,"{""interval"":1,""monthDay"":22,""pattern"":""monthly""}"
+Water plants,,2099-01-05,,medium,,,no,,no,no,easy,,,Every day,2099-01-02 12:00,,t4,,"{""interval"":1,""pattern"":""daily""}"
+" padded ",,,,,,,no,,no,no,,,,,2099-01-02 12:00,,t5,,
+,Someday,,,,,,,,,,,,,,,,,,
+,,,,,,later,,,,,,,,,,,,,

@@ -27,6 +27,26 @@ In Settings, Where your tasks live, turn on Sync through this Mac, then pair the
 iPhone with the code. The other devices sync only while the hosting Mac
 is awake with Tallyx open. It stays on until you stop it, on whatever network the Mac joins.
 
+To keep your tasks off any online sync service, turn that sync off first (Settings, Where your tasks
+live, Turn off on this device), then turn on Sync through this Mac. Your tasks on the Mac stay, and
+your other devices pair with the new code.
+
+### A web copy of Tallyx syncing through this Mac
+
+This needs a web copy of Tallyx that you host yourself, set up to offer a host address, and an
+`https` address that leads to the Mac (a reverse proxy, or a private network that provides one).
+Pages that are not on `https` cannot keep the library key.
+
+1. Under Sync through this Mac, note the port at the end of "Listening as". Point your `https`
+   address at that port on the Mac (`http://127.0.0.1:<port>`).
+2. Under Web addresses allowed to connect, add the address of your web copy, for example
+   `https://tasks.example.com`. No web page is allowed until you add it.
+3. In the web copy, open Settings, Where your tasks live, I already use Tallyx. Enter the pairing code
+   and, as the host address, the `https` address from step 1.
+
+The port does not change. If another program has taken it, Tallyx says so and tries again until it is
+free.
+
 ### What someone else on the same network can and cannot do
 
 The connection is plain http, and devices find the Mac by its `.local` name, which nothing verifies.
@@ -45,3 +65,8 @@ The same applies to syncing through an iPhone, which is reached by its network a
   again. A device pairing for the first time could be given an empty or old copy.
 
 Stop syncing through this Mac before you use a network you do not trust.
+
+A web address you allow lets pages at that address try to reach the host; they still need your
+pairing code to read or write anything. An `https` address in front of the Mac is one more way in, so
+keep it on a private network. Anyone who can reach it can see that the host is there and slow or
+block syncing by sending it many requests.

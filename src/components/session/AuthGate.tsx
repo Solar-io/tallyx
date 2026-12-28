@@ -1,10 +1,19 @@
 'use client';
 
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAccount } from '@/hooks/useCurrentUser';
 import { getActiveEngine, subscribeActiveEngine } from '@/lib/localdb/engine';
 import { useTallyxConfig } from '@/lib/config/ConfigProvider';
+import { IS_STATIC_TARGET } from '@/lib/config/target';
+import { hasNoLoginHint } from '@/lib/auth/client';
+import { isDeviceMode } from '@/lib/localdb/device/mode';
+import { logEvent } from '@/lib/log/appLog';
+import { useReportHold } from '@/lib/report/hold';
+import { StorageStuckNotice } from './StorageStuckNotice';
+
+/** How long "Loading Tallyx..." may stay up before we say the browser's storage is not answering. */
+export const STORAGE_WAIT_MS = 10_000;
 
 /**
  * Shown by a static build whose config names a server: it cannot use one, and makes no request.
@@ -72,11 +81,15 @@ export function UnsupportedBuildNotice() {
  *    there is nothing to sign in to, so the device library opens instead of /login. `useAccount`
  *    makes that call; the app renders once the library's engine is running, so the first reads
  *    come from the local database and nothing asks a server.
+ * When the load waits on browser storage and that fails, or stays silent for `STORAGE_WAIT_MS`,
+ * `StorageStuckNotice` replaces the loading line. The load carries on behind it, so a slow one
+ * still opens the app by itself, though not while an unsent report form is open on the notice.
  * This is a UX gate, not a security boundary: every /api route still requires a session.
  */
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const { status, mode } = useAccount() as ReturnType<typeof useAccount> & { mode?: 'server' | 'device' };
+  const account = useAccount() as ReturnType<typeof useAccount> & { mode?: 'server' | 'device'; storageError?: unknown };
+  const { status, mode, storageError } = account;
   const engine = useSyncExternalStore(subscribeActiveEngine, getActiveEngine, () => null);
   const libraryReady = mode !== 'device' || engine !== null;
   const bypass = process.env.NEXT_PUBLIC_E2E_TEST_MODE === 'true';
@@ -85,6 +98,37 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     if (!bypass && status === 'login') router.replace('/login');
   }, [bypass, status, router]);
 
+  const waiting = !bypass && (status === 'checking' || (status === 'app' && !libraryReady));
+  const [slow, setSlow] = useState(false);
+  const reportHeld = useReportHold();
+  // Whether the notice is what is on screen: only then does an open report keep it there.
+  const noticeUp = useRef(false);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => {
+      // A server build that signs in is waiting on the network, not on storage.
+      if (!IS_STATIC_TARGET && !isDeviceMode() && !hasNoLoginHint()) return;
+      const error = new DOMException('Browser storage did not answer', 'TimeoutError');
+      logEvent('storage-silent');
+      console.error(error); // puts its class among the recent errors of a problem report
+      setSlow(true);
+    }, STORAGE_WAIT_MS);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [waiting]);
+
+  // Logged here, not in `useAccount`, which several components call.
+  useEffect(() => {
+    if (storageError === undefined) return;
+    logEvent('open-failed', { error: storageError });
+    console.error(storageError);
+  }, [storageError]);
+
+  noticeUp.current = (waiting && (slow || storageError !== undefined)) || (reportHeld && noticeUp.current);
+  // One return for both reasons, so the notice (and the form in it) is never remounted.
+  if (noticeUp.current) return <StorageStuckNotice />;
   if (bypass || (status === 'app' && libraryReady)) return <>{children}</>;
   if (status === 'unsupported') return <UnsupportedBuildNotice />;
   return (

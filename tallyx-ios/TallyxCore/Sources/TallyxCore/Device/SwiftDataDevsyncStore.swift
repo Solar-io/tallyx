@@ -34,7 +34,23 @@ public final class SwiftDataDevsyncStore: DevsyncStore {
             acc[Key(c.key)] = .object(c.value.reduce(into: [Key: JSON]()) { $0[Key($1.key)] = $1.value })
         })]))
         p.state = revived
+        try fillRecurrence(from: revived)
         return p
+    }
+
+    /// `TaskEntity.recurrence` is newer than some libraries. SwiftData adds it empty, and an entity is otherwise
+    /// only rewritten when its record changes, so a task that repeats would not say so until then.
+    private func fillRecurrence(from state: State) throws {
+        var rules: [String: String] = [:]
+        for (id, rec) in state.colls[TallyxSchema.tasks] ?? [:] {
+            if let text = recurrenceText(recordValues(rec)["recurrence"]) { rules[id.value] = text }
+        }
+        let wanted = Array(rules.keys)
+        guard !wanted.isEmpty else { return }
+        let empty = try context.fetch(FetchDescriptor<TaskEntity>(predicate: #Predicate { $0.recurrence == nil && wanted.contains($0.id) }))
+        guard !empty.isEmpty else { return }
+        for t in empty { t.recurrence = rules[t.id] }
+        try context.save()
     }
 
     // MARK: commit

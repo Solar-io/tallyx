@@ -11,6 +11,9 @@ interface ReleaseNotesProps {
   hideMeta?: boolean;
 }
 
+/** Written for the iPhone app: shown after what changed here, not mixed in front of it. */
+const PHONE_ONLY = /^(on )?iphone\b/i;
+
 /**
  * Release notes, newest first: version and date, then "New features" and
  * "Bug fixes" as separate sections. An empty section is left out.
@@ -44,8 +47,9 @@ export function ReleaseNotes({
             </header>
           )}
           <div className="wn-sections">
-            <NotesSection title="New features" items={release.features} kind="features" />
-            <NotesSection title="Bug fixes" items={release.fixes} kind="fixes" />
+            <NotesSection title="New features" items={release.features.filter((i) => !PHONE_ONLY.test(i))} kind="features" />
+            <NotesSection title="Bug fixes" items={release.fixes.filter((i) => !PHONE_ONLY.test(i))} kind="fixes" />
+            <NotesSection title="On iPhone" items={[...release.features, ...release.fixes].filter((i) => PHONE_ONLY.test(i))} kind="fixes" />
             {release.features.length === 0 && release.fixes.length === 0 && (
               <p className="wn-none">No listed changes in this update.</p>
             )}

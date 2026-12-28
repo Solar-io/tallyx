@@ -1,0 +1,21 @@
+{
+ "wall": 1800000000123,
+ "device": "DEVICE_A",
+ "cases": [
+  { "name": "nothing to get above", "over": null, "want": "00006b49d200007b-DEVICE_A" },
+  { "name": "already above", "over": "00006b49d1ff0000-DEVICE_B", "want": "00006b49d200007b-DEVICE_A" },
+  { "name": "the same prefix", "over": "00006b49d200007b-DEVICE_B", "want": "00006b49d200007c-DEVICE_A" },
+  { "name": "above it, with a carry", "over": "00006b49d2ffffff-DEVICE_B", "want": "00006b49d3000000-DEVICE_A" },
+  { "name": "the last prefix there is", "over": "ffffffffffffffff-DEVICE_B", "want": "00006b49d200007b-DEVICE_A" },
+  { "name": "not hex", "over": "zzzzzzzzzzzzzzzz-DEVICE_B", "want": "00006b49d200007b-DEVICE_A" },
+  { "name": "too long", "over": "ffffffffffffffffff-DEVICE_B", "want": "00006b49d200007b-DEVICE_A" },
+  { "name": "too short", "over": "7fff-DEVICE_B", "want": "00006b49d200007b-DEVICE_A" },
+  { "name": "no device", "over": "7fffffffffffffff", "want": "00006b49d200007b-DEVICE_A" }
+ ],
+ "after": [
+  { "name": "an ordinary stamp", "of": "00006b49d200007b-DEVICE_B", "want": "00006b49d200007c---------" },
+  { "name": "the last value there is", "of": "ffffffffffffffff-DEVICE_B", "want": "ffffffffffffffff---------" },
+  { "name": "not hex", "of": "zzzzzzzzzzzzzzzz-DEVICE_B", "want": "0000000000000001---------" },
+  { "name": "too short", "of": "abc", "want": "0000000000000001---------" }
+ ]
+}

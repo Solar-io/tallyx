@@ -1,249 +1,178 @@
 import XCTest
-@testable import Tallyx
+import TallyxCore
 
-/// Contract tests for `QuickAddDateParser` (§0 of QUICKADD_ENHANCEMENTS_PLAN.md).
-/// These assertions are the cross-platform parity contract — they must match the
-/// web parser's results for the same input on the same day.
-///
-/// All tests inject a FIXED `now` and a deterministic `Calendar` (current calendar
-/// pinned to UTC) so weekday/day-of-month math is reproducible regardless of where
-/// the suite runs.
-final class QuickAddDateParserTests: XCTestCase {
+/// Quick add on the phone reads text as the web does (`src/lib/quickAddParser.ts`, the reference).
+/// The shared cases are in Fixtures/quick-add-parity.json, which tests/unit/quickAddParity.test.ts
+/// runs against the web parser.
+final class QuickAddParserTests: XCTestCase {
 
-    // A calendar whose startOfDay math is stable in the test environment.
     private var cal: Calendar = {
         var c = Calendar(identifier: .gregorian)
-        c.timeZone = TimeZone(identifier: "UTC")!
+        c.timeZone = TimeZone(identifier: "America/Toronto")!
         return c
     }()
 
-    /// Build a UTC date at noon (so startOfDay is unambiguous) for the given Y/M/D.
-    private func date(_ y: Int, _ m: Int, _ d: Int) -> Date {
-        var comps = DateComponents()
-        comps.year = y; comps.month = m; comps.day = d; comps.hour = 12
-        return cal.date(from: comps)!
+    private func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0, _ mi: Int = 0) -> Date {
+        cal.date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: mi))!
     }
 
-    /// startOfDay for the given Y/M/D in the test calendar.
-    private func day(_ y: Int, _ m: Int, _ d: Int) -> Date {
-        cal.startOfDay(for: date(y, m, d))
+    private func text(_ d: Date?, _ format: String) -> String? {
+        guard let d else { return nil }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.calendar = cal
+        f.timeZone = cal.timeZone
+        f.dateFormat = format
+        return f.string(from: d)
     }
 
-    private func detect(_ text: String, now: Date) -> DateDetection? {
-        QuickAddDateParser.detect(in: text, now: now, calendar: cal)
+    private func parse(_ input: String, _ now: Date, ignoring: Set<String> = []) -> ParsedQuickAdd {
+        QuickAddParser.parse(input, ignoring: ignoring, now: now, calendar: cal)
     }
 
-    // MARK: - today / tomorrow
+    // MARK: web parity
 
-    func testToday() {
-        // 2026-06-29 is a Monday.
-        let now = date(2026, 6, 29)
-        let d = detect("Call mom today", now: now)
-        XCTAssertEqual(d?.date, day(2026, 6, 29))
-        XCTAssertEqual(d?.display, "Today")
+    private struct Fixture: Decodable {
+        struct List: Decodable { let id: String; let name: String }
+        struct Repeat: Decodable, Equatable {
+            let pattern: String
+            let interval: Int
+            let weekDays: [Int]?
+            let monthDay: Int?
+        }
+        struct Case: Decodable {
+            let `in`: String
+            let ignore: [String]?
+            let title: String
+            let due, remind, dueTime, priority, difficulty, list: String?
+            let tags: [String]?
+            let duration: Int?
+            let `repeat`: Repeat?
+        }
+        let lists: [List]
+        let tags: [List]
+        let cases: [Case]
     }
 
-    func testTomorrow() {
-        let now = date(2026, 6, 29)
-        let d = detect("Call mom tomorrow", now: now)
-        XCTAssertEqual(d?.date, day(2026, 6, 30))
-        XCTAssertEqual(d?.display, "Tomorrow")
-    }
-
-    // MARK: - weekdays (strict-after)
-
-    /// 2026-06-29 is a Monday. Each weekday resolves to its next strict-after occurrence.
-    func testEachWeekday() {
-        let now = date(2026, 6, 29) // Monday
-        let cases: [(String, Date)] = [
-            ("tuesday",   day(2026, 6, 30)),
-            ("wednesday", day(2026, 7, 1)),
-            ("thursday",  day(2026, 7, 2)),
-            ("friday",    day(2026, 7, 3)),
-            ("saturday",  day(2026, 7, 4)),
-            ("sunday",    day(2026, 7, 5)),
-        ]
-        for (kw, expected) in cases {
-            XCTAssertEqual(detect("Do it \(kw)", now: now)?.date, expected, "weekday \(kw)")
+    func testTheSharedCasesReadAsOnTheWeb() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/quick-add-parity.json")
+        let fixture = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
+        XCTAssertEqual(fixture.cases.count, 54)
+        let now = date(2026, 12, 23, 10, 0)
+        for c in fixture.cases {
+            let r = QuickAddParser.parse(c.in, lists: fixture.lists.map { (id: $0.id, name: $0.name) },
+                                         tags: fixture.tags.map { (id: $0.id, name: $0.name) },
+                                         ignoring: Set(c.ignore ?? []), now: now, calendar: cal)
+            XCTAssertEqual(r.title, c.title, c.in)
+            XCTAssertEqual(text(r.dueDate, "yyyy-MM-dd"), c.due, c.in)
+            XCTAssertEqual(text(r.reminderAt, "yyyy-MM-dd HH:mm"), c.remind, c.in)
+            XCTAssertEqual(r.dueTime, c.dueTime, c.in)
+            XCTAssertEqual(r.priority?.rawValue, c.priority, c.in)
+            XCTAssertEqual(r.difficulty?.rawValue, c.difficulty, c.in)
+            XCTAssertEqual(r.categoryId, c.list, c.in)
+            XCTAssertEqual(r.tagIds, c.tags ?? [], c.in)
+            XCTAssertEqual(r.duration, c.duration, c.in)
+            let day: Int? = r.recurrence?.monthDay.flatMap { if case .day(let d) = $0 { return d } else { return nil } }
+            let rule = r.recurrence.map { Fixture.Repeat(pattern: $0.pattern, interval: $0.interval, weekDays: $0.weekDays, monthDay: day) }
+            XCTAssertEqual(rule, c.repeat, c.in)
         }
     }
 
-    /// CRITICAL parity case: today is Monday, "monday" → +7 (NOT today).
-    func testMondayOnMondayIsPlus7() {
-        let now = date(2026, 6, 29) // Monday
-        let d = detect("Standup monday", now: now)
-        XCTAssertEqual(d?.date, day(2026, 7, 6)) // next Monday, +7
-        XCTAssertEqual(d?.display, "Monday")
-    }
+    // MARK: dates
 
-    // MARK: - next week / next month
-
-    func testNextWeek() {
-        // next week == nextMonday(today); today is Monday → +7.
-        let now = date(2026, 6, 29) // Monday
-        let d = detect("Plan next week", now: now)
-        XCTAssertEqual(d?.date, day(2026, 7, 6))
-        XCTAssertEqual(d?.display, "Next Week")
-    }
-
-    func testNextMonth() {
-        let now = date(2026, 6, 29)
-        let d = detect("Rent next month", now: now)
-        XCTAssertEqual(d?.date, day(2026, 7, 1)) // first day of next month
-        XCTAssertEqual(d?.display, "Next Month")
-    }
-
-    // MARK: - day-of-month (§0.4)
-
-    func testDayOfMonthAfterToday() {
-        // today = the 10th; "the 20th" → this month, day 20.
-        let now = date(2026, 6, 10)
-        let d = detect("Pay on the 20th", now: now)
-        XCTAssertEqual(d?.date, day(2026, 6, 20))
-    }
-
-    func testDayOfMonthBeforeToday() {
-        // today = the 20th; "the 10th" → next month, day 10.
-        let now = date(2026, 6, 20)
-        let d = detect("Bill the 10th", now: now)
-        XCTAssertEqual(d?.date, day(2026, 7, 10))
-    }
-
-    func testDayOfMonthEqualsToday() {
-        let now = date(2026, 6, 15)
-        let d = detect("Do it the 15th", now: now)
-        XCTAssertEqual(d?.date, day(2026, 6, 15))
-    }
-
-    func testDayOfMonthShortMonthClamp() {
-        // today = 2026-09-15. "the 31st": Sept has 30 days → skip to next month with a
-        // 31st. Oct has 31 → 2026-10-31.
-        let now = date(2026, 9, 15)
-        let d = detect("Deadline the 31st", now: now)
-        XCTAssertEqual(d?.date, day(2026, 10, 31))
-    }
-
-    func testDayOfMonthOutOfRangeRejected() {
-        let now = date(2026, 6, 10)
-        XCTAssertNil(detect("Nope the 32nd", now: now))
-    }
-
-    func testDayOfMonthOnThePrefix() {
-        let now = date(2026, 6, 10)
-        let d = detect("Renew on the 21st", now: now)
-        XCTAssertEqual(d?.date, day(2026, 6, 21))
-    }
-
-    func testDayOfMonthOrdinals() {
-        // today = the 5th; 6th/7th/8th are all ahead this month.
-        let now = date(2026, 6, 5)
-        XCTAssertEqual(detect("A the 6th", now: now)?.date, day(2026, 6, 6))
-        XCTAssertEqual(detect("B the 7th", now: now)?.date, day(2026, 6, 7))
-        XCTAssertEqual(detect("C the 8th", now: now)?.date, day(2026, 6, 8))
-        // 1st/2nd/3rd ordinal suffixes (before today → next month).
-        XCTAssertEqual(detect("D the 1st", now: now)?.date, day(2026, 7, 1))
-        XCTAssertEqual(detect("E the 2nd", now: now)?.date, day(2026, 7, 2))
-        XCTAssertEqual(detect("F the 3rd", now: now)?.date, day(2026, 7, 3))
-    }
-
-    // MARK: - precedence (§0.6) earliest-start wins
-
-    func testKeywordWinsOverDayOfMonthWhenEarlier() {
-        let now = date(2026, 6, 10)
-        // "tomorrow" starts before "the 19th" → tomorrow wins.
-        let d = detect("Do it tomorrow the 19th", now: now)
-        XCTAssertEqual(d?.date, day(2026, 6, 11))
-        XCTAssertEqual(d?.display, "Tomorrow")
-    }
-
-    // MARK: - word boundaries
-
-    func testNoPartialWordMatch() {
-        // "fridays" must NOT match "friday".
-        let now = date(2026, 6, 29)
-        XCTAssertNil(detect("I love fridays", now: now))
-    }
-
-    func testWeekdayInsideATitleIsNotADate() {
-        let now = date(2026, 6, 29)
-        for title in ["Read Friday Night Lights", "Watch Black Friday documentary", "Friday Night Lights rewatch"] {
-            XCTAssertNil(detect(title, now: now), title)
+    func testWeekdaysAreTheNextOneAfterToday() {
+        let now = date(2026, 6, 29, 12) // a Monday
+        let cases = [("monday", "2026-07-06"), ("tuesday", "2026-06-30"), ("wednesday", "2026-07-01"), ("thursday", "2026-07-02"),
+                     ("friday", "2026-07-03"), ("saturday", "2026-07-04"), ("sunday", "2026-07-05")]
+        for (word, want) in cases {
+            XCTAssertEqual(text(parse("Do it \(word)", now).dueDate, "yyyy-MM-dd"), want, word)
         }
     }
 
-    func testWeekdayStillADate() {
-        let now = date(2026, 6, 29) // Monday
-        for title in ["gym friday 7am", "gym friday", "gym on friday with Bo", "Read Friday Night Lights on friday"] {
-            XCTAssertEqual(detect(title, now: now)?.date, day(2026, 7, 3), title)
+    func testDayOfTheMonth() {
+        let cases = [("Pay on the 20th", date(2026, 6, 10), "2026-06-20"), ("Bill the 10th", date(2026, 6, 20), "2026-07-10"),
+                     ("Do it the 15th", date(2026, 6, 15), "2026-06-15"), ("Deadline the 31st", date(2026, 9, 15), "2026-10-31")]
+        for (input, now, want) in cases {
+            XCTAssertEqual(text(parse(input, now).dueDate, "yyyy-MM-dd"), want, input)
+        }
+        XCTAssertNil(parse("Nope the 32nd", date(2026, 6, 10)).dueDate)
+    }
+
+    func testWordsThatOnlyLookLikeDatesStay() {
+        let now = date(2026, 6, 29)
+        for input in ["I love fridays", "Read Friday Night Lights", "Watch Black Friday documentary", ""] {
+            XCTAssertNil(parse(input, now).dueDate, input)
+            XCTAssertEqual(parse(input, now).title, input)
         }
     }
 
-    func testEmptyTitleNoDetection() {
-        let now = date(2026, 6, 29)
-        XCTAssertNil(detect("", now: now))
-        XCTAssertNil(detect("   ", now: now))
+    func testARejectedPhraseStaysInTheName() {
+        let now = date(2026, 6, 29, 12)
+        let r = parse("Water plants every monday", now, ignoring: ["every monday"])
+        XCTAssertEqual(r.title, "Water plants every monday")
+        XCTAssertNil(r.dueDate)
+        XCTAssertNil(r.recurrence)
+        let at = parse("Call mum 6pm", now, ignoring: ["6pm"])
+        XCTAssertEqual(at.title, "Call mum 6pm")
+        XCTAssertNil(at.reminderAt)
     }
 
-    // MARK: - strip
-
-    func testStripRemovesPhraseAndCollapsesWhitespace() {
-        let now = date(2026, 6, 29)
-        let title = "Call mom tomorrow"
-        guard let d = detect(title, now: now) else { return XCTFail("no detection") }
-        XCTAssertEqual(QuickAddDateParser.strip(title, range: d.range), "Call mom")
+    /// The server store cannot save a repeat, so the words are not used and stay.
+    func testWhereRepeatsAreNotReadTheWordsStay() {
+        for input in ["Water plants every monday", "Gym every day", "Standup every monday 9am"] {
+            let r = QuickAddParser.parse(input, readsRepeats: false, now: date(2026, 12, 23, 10), calendar: cal)
+            XCTAssertEqual(r.title, input)
+            XCTAssertNil(r.dueDate, input)
+            XCTAssertNil(r.reminderAt, input)
+            XCTAssertNil(r.recurrence, input)
+        }
     }
 
-    func testStripDayOfMonthPhrase() {
-        let now = date(2026, 6, 10)
-        let title = "Pay rent on the 1st"
-        guard let d = detect(title, now: now) else { return XCTFail("no detection") }
-        XCTAssertEqual(QuickAddDateParser.strip(title, range: d.range), "Pay rent")
+    // MARK: what is saved
+
+    func testATypedTagIsSavedWithThePickedOnes() {
+        let tags = [(id: "g", name: "green"), (id: "h", name: "home")]
+        let parsed = QuickAddParser.parse("Mow #green #home", tags: tags, now: date(2026, 12, 23, 10), calendar: cal)
+        var choices = QuickAddChoices()
+        choices.tagIds = ["h"]
+        XCTAssertEqual(choices.draft(typed: "Mow #green #home", parsed: parsed).tagIds, ["h", "g"])
     }
 
-    func testStripMidStringCollapsesSpaces() {
-        let now = date(2026, 6, 29)
-        let title = "Buy today milk"
-        guard let d = detect(title, now: now) else { return XCTFail("no detection") }
-        XCTAssertEqual(QuickAddDateParser.strip(title, range: d.range), "Buy milk")
+    func testPicksByHandBeatTheTypedWords() {
+        let now = date(2026, 12, 23, 10)
+        let typed = "call mum tomorrow 5pm !high #family"
+        let parsed = QuickAddParser.parse(typed, lists: [(id: "f", name: "family")], now: now, calendar: cal)
+
+        var plain = QuickAddChoices()
+        plain.defaultCategoryId = "viewing"
+        let asTyped = plain.draft(typed: typed, parsed: parsed, now: now, calendar: cal)
+        XCTAssertEqual(asTyped.title, "call mum")
+        XCTAssertEqual(text(asTyped.dueDate, "yyyy-MM-dd"), "2026-12-24")
+        XCTAssertEqual(asTyped.dueTime, "17:00")
+        XCTAssertEqual(text(asTyped.reminderAt, "yyyy-MM-dd HH:mm"), "2026-12-24 17:00")
+        XCTAssertEqual(asTyped.priority, .high)
+        XCTAssertEqual(asTyped.categoryId, "f")
+
+        var picked = plain
+        picked.dueDate = .some(date(2026, 12, 30))
+        picked.priority = .low
+        picked.categoryId = .some(nil)
+        let d = picked.draft(typed: typed, parsed: parsed, now: now, calendar: cal)
+        XCTAssertEqual(text(d.dueDate, "yyyy-MM-dd"), "2026-12-30")
+        XCTAssertNil(d.dueTime)
+        XCTAssertEqual(d.priority, .low)
+        XCTAssertNil(d.categoryId)
     }
 
-    // MARK: - stripReminderPhrase (web parity: quickAddParser.ts step 0)
-
-    func testStripReminderPhraseLeading() {
-        XCTAssertEqual(QuickAddDateParser.stripReminderPhrase("remind me to call the dentist"), "call the dentist")
-    }
-
-    func testStripReminderPhraseCaseInsensitive() {
-        XCTAssertEqual(QuickAddDateParser.stripReminderPhrase("Remind Me To file expenses"), "file expenses")
-    }
-
-    func testStripReminderPhraseComposesWithDateKeyword() {
-        let now = date(2026, 6, 29)
-        let title = "remind me to call mom tomorrow"
-        guard let d = detect(title, now: now) else { return XCTFail("no detection") }
-        let stripped = QuickAddDateParser.strip(title, range: d.range)
-        XCTAssertEqual(QuickAddDateParser.stripReminderPhrase(stripped), "call mom")
-    }
-
-    func testStripReminderPhraseMidTitleUntouched() {
-        XCTAssertEqual(QuickAddDateParser.stripReminderPhrase("Email Alex to remind me to file"), "Email Alex to remind me to file")
-    }
-
-    func testStripReminderPhraseBareRemindMeUntouched() {
-        XCTAssertEqual(QuickAddDateParser.stripReminderPhrase("remind me"), "remind me")
-    }
-
-    // MARK: - "That's not a date"
-
-    func testARejectedPhraseIsNotADate() {
-        XCTAssertNotNil(QuickAddDateParser.detect(in: "Shop Black Friday"))
-        XCTAssertNil(QuickAddDateParser.detect(in: "Shop Black Friday", ignoring: ["Friday"]))
-    }
-
-    func testAnotherDateInTheSameTextIsStillRead() {
-        let text = "Plan the Tomorrow show today"
-        let found = QuickAddDateParser.detect(in: text, ignoring: ["Tomorrow"])
-        XCTAssertEqual(found?.display, "Today")
-        XCTAssertEqual(found.map { QuickAddDateParser.strip(text, range: $0.range) }, "Plan the Tomorrow show")
+    func testANameIsNeverEmptiedAndARepeatAlwaysHasADate() {
+        let now = date(2026, 12, 23, 10)
+        let only = QuickAddChoices().draft(typed: "tomorrow", parsed: parse("tomorrow", now), now: now, calendar: cal)
+        XCTAssertEqual(only.title, "tomorrow")
+        var noDefault = QuickAddChoices()
+        noDefault.defaultDueToday = false
+        noDefault.dueDate = .some(nil)
+        let d = noDefault.draft(typed: "Gym every day", parsed: parse("Gym every day", now), now: now, calendar: cal)
+        XCTAssertEqual(text(d.dueDate, "yyyy-MM-dd"), "2026-12-23")
+        XCTAssertEqual(d.recurrence?.pattern, "daily")
     }
 }

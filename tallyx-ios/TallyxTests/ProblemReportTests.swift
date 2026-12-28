@@ -121,6 +121,12 @@ final class ProblemReportTests: XCTestCase {
         XCTAssertEqual(bad, ReportResult(ok: false, message: "That email address does not look right."))
     }
 
+    func testADailyLimitIsNotCalledAnUnreachableServer() async {
+        let reporter = makeReporter { request, _ in Self.reply(request, 429, "{}") }
+        let result = await reporter.send(ProblemReport(kind: .bug, notes: "x", email: "", facts: Self.facts))
+        XCTAssertEqual(result, ReportResult(ok: true, message: "Too many reports right now. Your report is saved and will be sent later."))
+    }
+
     // MARK: - Helpers
 
     private func makeReporter(now: Date = t0, transport: @escaping ReportTransport) -> ProblemReporter {

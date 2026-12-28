@@ -42,6 +42,9 @@ public final class AuthManager: ObservableObject {
 
     public static let shared = AuthManager()
 
+    /// Who was signed in when the app started, read before anyone can sign in or out.
+    public let restoredUserId: String?
+
     private init() {
         self.supabase = SupabaseClient(
             supabaseURL: URL(string: Configuration.supabaseURL)!,
@@ -49,6 +52,7 @@ public final class AuthManager: ObservableObject {
         )
         self.apiClient = APIClient(configuration: Configuration.apiConfiguration)
         self.keychain = KeychainHelper.standard
+        self.restoredUserId = supabase.auth.currentSession?.user.id.uuidString
 
         Task {
             await checkAuthState()

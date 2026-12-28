@@ -89,7 +89,7 @@ describe('quick add dates', () => {
     'Party feb 30',
     'march 5 miles',
     'We may 3 times',
-    'Call 3pm',
+    'Watch 9pm news',
     'Buy 2 decaf',
     'Everyday carry review',
     'every 0 days',
@@ -109,6 +109,31 @@ describe('quick add dates', () => {
   ])('keeps the weekday in the title %j', (input) => {
     expect(parse(input)).toEqual({ title: input, due: undefined, remind: undefined, repeat: undefined });
     expect(detectTokens(input, [])).toEqual([]);
+  });
+
+  it.each([
+    ['Book Today Show tickets', '2026-12-23'],
+    ['Call mum tomorrow about taxes', '2026-12-24'],
+    ['Watch Tomorrow Never Dies', '2026-12-24'],
+    ['Today Show tickets', '2026-12-23'],
+    ['Email Bo today re invoice', '2026-12-23'],
+  ])('does not cut today or tomorrow out of the middle of %j', (input, due) => {
+    expect(parse(input)).toEqual({ title: input, due, remind: undefined, repeat: undefined });
+  });
+
+  it.each(["Review today's numbers", 'Prep tomorrow’s standup'])('reads no date in %j', (input) => {
+    expect(parse(input)).toEqual({ title: input, due: undefined, remind: undefined, repeat: undefined });
+    expect(detectTokens(input, [])).toEqual([]);
+  });
+
+  it.each([
+    ['tomorrow call Bo', 'call Bo', '2026-12-24'],
+    ['Call Bo tomorrow.', 'Call Bo .', '2026-12-24'],
+    ['File it by today please', 'File it by please', '2026-12-23'],
+    ['Book Today Show tickets tomorrow', 'Book Today Show tickets', '2026-12-24'],
+    ['Book Today Show tickets on friday', 'Book Today Show tickets', '2026-12-25'],
+  ])('%j still takes the date out', (input, title, due) => {
+    expect(parse(input)).toMatchObject({ title, due });
   });
 
   it.each([

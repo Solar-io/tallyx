@@ -1,4 +1,5 @@
 import { createId } from '@paralleldrive/cuid2';
+import { cloudOffHere } from '@/lib/config/tallyxConfig';
 import { Engine, MAX_FAILURES, deriveKeys, type EngineEvent, type FetchLike, type Timers } from './core';
 import { DeviceEngine } from '@/lib/localdb/device/engine';
 import type { DeviceStore } from '@/lib/localdb/device/store';
@@ -10,7 +11,7 @@ import { RelayUrlError, validateLanUrl, validateRelayUrl } from './pairing';
 import { DEVICES, LIBRARY, SCHEMA } from './schema';
 import { transportSlots } from './transports';
 import {
-  DexieDevsyncStore, effectiveRelay, hostLoopbackUrl, readLanHost, readLanUrl, readLibraryKey, writeLanHost, writeLanUrl,
+  DexieDevsyncStore, effectiveRelay, hostLoopbackUrl, readLanHost, readLanUrl, readLibraryKey, readRelayUrl, writeLanHost, writeLanUrl,
 } from './store';
 import { desktopLanHost, type LanHostControl } from '@/lib/desktop/lanHost';
 import { readGateToken, readLibraryCap } from './gate';
@@ -51,6 +52,8 @@ export interface RelayEngineOptions {
   pollMs?: number;
   /** The computer's local network host; the Mac app's own when not given. */
   lanHost?: LanHostControl;
+  /** How long to wait before asking a host that did not start to try again. */
+  hostRetryMs?: number;
 }
 
 type Msg =
@@ -89,6 +92,7 @@ export class RelayDeviceEngine extends DeviceEngine {
   private listed: Array<{ device: string; seenAt: number; pending: number }> = [];
   /** This engine asked for the host to listen, so it asks for it to stop. */
   private hosting = false;
+  private hostRetry: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private readonly deviceStore: DeviceStore,
@@ -121,6 +125,7 @@ export class RelayDeviceEngine extends DeviceEngine {
     this.leaderLock = null;
     this.sync?.stop();
     this.sync = null;
+    clearTimeout(this.hostRetry);
     this.stopHost();
     this.chan?.close();
     this.chan = null;
@@ -166,6 +171,7 @@ export class RelayDeviceEngine extends DeviceEngine {
     if (!this.leading || this.ended) return;
     this.sync?.stop();
     this.sync = null;
+    clearTimeout(this.hostRetry);
     this.relay = { maxFailures: MAX_FAILURES };
     this.lan = undefined;
     this.listed = [];
@@ -207,7 +213,8 @@ export class RelayDeviceEngine extends DeviceEngine {
       this.report({ state: 'stopped', lastError: UNREADABLE });
       return false;
     }
-    if (url === undefined && lan === undefined && !hosts) {
+    // A relay dropped because cloud sync is off still joins the tabs: a host added later restarts them.
+    if (url === undefined && lan === undefined && !hosts && !(await this.relayDropped())) {
       this.report({ state: 'stopped', lastError: 'No relay or local network host is configured for this library' });
       return false;
     }
@@ -218,6 +225,11 @@ export class RelayDeviceEngine extends DeviceEngine {
       this.report({ state: 'stopped', lastError: e instanceof RelayUrlError ? e.message : 'The relay address is not usable' });
       return false;
     }
+  }
+
+  /** This library records a sync service that this copy, with cloud sync off, does not use. */
+  private async relayDropped(): Promise<boolean> {
+    return cloudOffHere() && (await readRelayUrl(this.deviceStore.deviceDb)) !== undefined;
   }
 
   private join(): void {
@@ -276,13 +288,15 @@ export class RelayDeviceEngine extends DeviceEngine {
     this.lanOn = lanUrl !== undefined;
     // No relay: the local network host is the only transport, so it carries the library's whole sync status.
     this.lanOnly = relayUrl === undefined;
-    this.setStatus({ lanOnly: this.lanOnly });
+    const cloudOff = relayUrl === undefined && lanUrl === undefined && (await this.relayDropped());
+    if (this.ended || gen !== this.gen) return;
+    this.setStatus({ lanOnly: this.lanOnly, cloudOff });
     this.relayUrl = relayUrl;
+    if (hostFailed) this.reportHostFailure(hostFailed);
     if (relayUrl === undefined && lanUrl === undefined) {
       this.report({ state: 'stopped', lastError: hostFailed ?? SHARING_OFF });
       return;
     }
-    if (hostFailed) this.reportHostFailure(hostFailed);
     await ensureDeviceName(deviceDb);
     const gateToken = await readGateToken(deviceDb, relayUrl);
     // What the last device list said, so an offline start does not count unsent changes for a lone device.
@@ -323,18 +337,36 @@ export class RelayDeviceEngine extends DeviceEngine {
       return undefined;
     }
     this.hosting = true;
+    const ask = { mailboxId: keys.mailboxId, authKey: keys.authKey, port: host.port, origins: host.origins ?? [] };
     try {
-      const { port, name } = await control.start({ mailboxId: keys.mailboxId, authKey: keys.authKey, port: host.port });
+      const { port, name } = await control.start(ask);
       if (this.ended || gen !== this.gen) return undefined;
       if (port !== host.port || name !== host.name) {
-        await writeLanHost(deviceDb, { on: true, port, name, ...(port !== host.port || host.moved ? { moved: true } : {}) });
+        await writeLanHost(deviceDb, { ...host, port, name, ...(port !== host.port ? { moved: true } : {}) });
       }
       await writeLanUrl(deviceDb, hostLoopbackUrl(port));
       return undefined;
     } catch (e) {
       this.hosting = false;
+      if (!this.ended && gen === this.gen) this.retryHostLater(control, ask, gen);
       return `Sync through this Mac could not start: ${e instanceof Error ? e.message : String(e)}`;
     }
+  }
+
+  /**
+   * A host that could not start (its port is taken) is asked again until it does, so a computer left
+   * alone recovers by itself. Only then is the sync restarted around it.
+   */
+  private retryHostLater(control: LanHostControl, ask: Parameters<LanHostControl['start']>[0], gen: number): void {
+    clearTimeout(this.hostRetry);
+    this.hostRetry = setTimeout(() => {
+      if (this.ended || gen !== this.gen) return;
+      this.hosting = true; // a stop() from here on also ends what this start brings up
+      void control.start(ask).then(
+        () => { if (!this.ended && gen === this.gen) this.restartSync(); },
+        () => { if (!this.ended && gen === this.gen) this.retryHostLater(control, ask, gen); },
+      );
+    }, this.o.hostRetryMs ?? 15_000);
   }
 
   /** A library with a relay keeps syncing through it when the host fails. */

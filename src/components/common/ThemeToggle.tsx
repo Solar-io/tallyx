@@ -34,7 +34,9 @@ export function ThemeToggle({ className }: ThemeToggleProps = {}) {
   }
 
   return (
-    <DropdownMenu>
+    // Not modal: a modal menu blocks the page, which reads as the pointer leaving the sidebar;
+    // the sidebar then folds, rebuilds this button and takes the menu with it.
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" className={cn('h-9 w-9', className)}>
           {resolvedTheme === 'dark' ? (

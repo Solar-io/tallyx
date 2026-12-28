@@ -4,7 +4,7 @@ import type { Priority, Difficulty } from '@/types';
 import { toast } from 'sonner';
 import { getWriteContext, restThenPull, bulkLocal } from '@/lib/localdb/writes';
 import {
-  captureTasks, noteDeleted, forgetDeleted, restoreRemoved, toBeArchived, unarchiveTasks, offerUndo, deletedMessage, type Removed,
+  captureTasks, noteDeleted, forgetDeleted, restoreRemoved, toBeArchived, unarchiveTasks, toBeCompleted, offerUndo, deletedMessage, type Removed,
 } from '@/lib/undoRemove';
 
 type BulkAction =
@@ -32,8 +32,10 @@ interface BulkActionResponse {
   skipped?: { id: string; title: string }[];
 }
 
-/** A delete or an archive also hands back how to undo it. */
-async function performBulkAction(request: BulkActionRequest): Promise<BulkActionResponse & { removed?: Removed; archived?: string[] }> {
+type Undoable = BulkActionResponse & { removed?: Removed; archived?: string[]; completed?: { picked: number; ids: string[] } | null };
+
+/** A delete, an archive or a completion also hands back how to undo it. */
+async function performBulkAction(request: BulkActionRequest): Promise<Undoable> {
   if (request.action === 'delete') {
     const removed = await captureTasks(request.taskIds);
     // Without a local copy there is no Undo, so ask first.
@@ -49,6 +51,10 @@ async function performBulkAction(request: BulkActionRequest): Promise<BulkAction
   if (request.action === 'archive') {
     const archived = await toBeArchived(request.taskIds);
     return { ...(await runBulkAction(request)), archived };
+  }
+  if (request.action === 'complete') {
+    const completed = await toBeCompleted(request.taskIds);
+    return { ...(await runBulkAction(request)), completed };
   }
   return runBulkAction(request);
 }
@@ -89,13 +95,19 @@ export function useBulkTaskAction() {
   return useMutation({
     mutationFn: performBulkAction,
     onSuccess: (data, { taskIds }) => {
-      const { removed, archived } = data;
+      const { removed, archived, completed } = data;
       if (removed?.rows.tasks.length) {
         offerUndo(queryClient, deletedMessage(removed, taskIds.length), () => restoreRemoved(removed));
       }
       if (archived?.length) {
         const n = archived.length;
         offerUndo(queryClient, `Archived ${n} task${n === 1 ? '' : 's'}`, () => unarchiveTasks(archived));
+      }
+      if (completed?.picked) {
+        const { picked, ids } = completed;
+        offerUndo(queryClient, `Completed ${picked} task${picked === 1 ? '' : 's'}`, async () => {
+          await runBulkAction({ action: 'uncomplete', taskIds: ids });
+        });
       }
       queryClient.invalidateQueries({ queryKey: taskKeys.lists() });
       queryClient.invalidateQueries({ queryKey: taskKeys.counts() });

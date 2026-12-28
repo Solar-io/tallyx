@@ -169,12 +169,12 @@ async function showViaDesktop(t: ReminderTask): Promise<boolean> {
  * Each time a reminder is set (or found at start), check that it can actually be shown: this asks
  * for permission the first time, and says so when notifications are off.
  */
-function watchNewReminders(tasks: ReminderTask[], seen: Set<string>): void {
+function watchNewReminders(tasks: ReminderTask[], seen: Set<string>, atStart: boolean): void {
   const since = Date.now() - MISSED_WINDOW_MS;
   const fresh = tasks.filter((t) => !t.isCompleted && !t.isArchived && Date.parse(t.reminderAt ?? '') > since && !seen.has(firedKey(t)));
   if (fresh.length === 0) return;
   for (const t of fresh) seen.add(firedKey(t));
-  void warnIfRemindersOff().catch(() => {});
+  void warnIfRemindersOff(atStart).catch(() => {});
 }
 
 export interface LocalReminders {
@@ -187,11 +187,14 @@ export function startLocalReminders(engine: SyncEngine): LocalReminders {
   const libraryId = engine.store.accountId.replace(/^lib-/, '');
   const desktop = isDesktop();
   const seen = new Set<string>();
+  let atStart = true;
   const scheduler = new LocalReminderScheduler({
     backend: engine.backend,
     getTasks: async () => {
-      const tasks = ((await engine.store.snapshot())?.tasks ?? []) as unknown as ReminderTask[];
-      watchNewReminders(tasks, seen);
+      const snapshot = await engine.store.snapshot();
+      const tasks = (snapshot?.tasks ?? []) as unknown as ReminderTask[];
+      watchNewReminders(tasks, seen, atStart);
+      if (snapshot) atStart = false;
       return tasks;
     },
     notify: desktop ? showViaDesktop : showViaServiceWorker,

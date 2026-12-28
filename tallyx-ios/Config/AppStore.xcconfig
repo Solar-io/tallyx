@@ -1,0 +1,12 @@
+// Overrides for the App Store archive (scripts/ios-appstore-archive.sh passes this with -xcconfig, so it
+// wins over Tallyx.xcconfig and Local.xcconfig). A store build is device-first: it must not carry a
+// developer's own server, sign-in project or web address. The team, the relay (empty means the shared
+// relay) and the report settings still come from Local.xcconfig.
+TALLYX_BUNDLE_ID = io.tallyx.app
+TALLYX_DEV_SERVER_URL = https:/$()/tallyx.example.com
+TALLYX_PROD_SERVER_URL = https:/$()/tallyx.example.com
+TALLYX_SUPABASE_URL = https:/$()/your-project.supabase.co
+TALLYX_SUPABASE_ANON_KEY =
+TALLYX_SERVER_SIGN_IN =
+TALLYX_WEB_ORIGIN =
+TALLYX_RELAY_URL =

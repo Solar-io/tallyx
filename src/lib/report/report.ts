@@ -52,7 +52,11 @@ export function reportText({ kind, notes, email, diagnostics: d }: ReportInput):
 export interface SendDeps {
   fetch?: typeof fetch;
   outbox?: Outbox;
+  queueWaitMs?: number;
 }
+
+/** Browser storage can stay silent for ever; "Sending..." must not. */
+const QUEUE_WAIT_MS = 5_000;
 
 async function defaultOutbox(): Promise<Outbox> {
   const { Outbox, IdbOutboxStore } = await import('@/vendor/reporter/outbox');
@@ -88,12 +92,19 @@ export async function sendReport(input: ReportInput, settings: ReportSettings, d
   const result: SendResult = await sendEnvelope(upload, envelope, deps);
   if (result.kind === 'sent') return { ok: true, message: `Sent. Your report ID is ${result.id}.` };
   if (result.kind === 'rejected') return { ok: false, message: result.message };
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    await (deps.outbox ?? (await defaultOutbox())).enqueue(envelope, result.message, result.retryAfterSec);
+    const silent = new Promise<never>((_, reject) => { timer = setTimeout(reject, deps.queueWaitMs ?? QUEUE_WAIT_MS); });
+    const queued = (async () => (deps.outbox ?? (await defaultOutbox())).enqueue(envelope, result.message, result.retryAfterSec))();
+    await Promise.race([queued, silent]);
   } catch {
     return { ok: false, message: 'Could not send it, or save it to send later. Use Copy report text to keep it.' };
+  } finally {
+    clearTimeout(timer);
   }
-  return { ok: true, message: 'Could not reach the report server. Your report is saved and will be sent later.' };
+  // The server answered and said no for now: that is not "could not reach".
+  const why = result.status === 429 ? result.message : 'Could not reach the report server.';
+  return { ok: true, message: `${why} Your report is saved and will be sent later.` };
 }
 
 /** Sends any reports still waiting. */

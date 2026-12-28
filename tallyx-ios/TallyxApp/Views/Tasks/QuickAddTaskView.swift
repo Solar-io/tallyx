@@ -8,7 +8,12 @@ struct QuickAddTaskView: View {
     @Environment(\.inkAccent) private var accent
     @Environment(\.libraryWriter) private var writer
     @EnvironmentObject var notificationManager: NotificationManager
+    @EnvironmentObject private var session: LibrarySession
 
+    @State private var saving = false
+    @State private var failure: String?
+    @State private var passedReminder: Date?
+    @State private var restoredDraft = false
     @State private var title = ""
     @State private var notes = ""
     @State private var dueDate: Date
@@ -33,7 +38,6 @@ struct QuickAddTaskView: View {
     @State private var showNotes = false
 
     // MARK: - Live NL date parsing state (Enhancement C)
-    @State private var autoDetection: DateDetection?     // current live detection (nil = none)
     @State private var userTouchedDate = false           // true once the user manually edits the Date pill/picker
     @State private var notDates: Set<String> = []        // phrases the user said are not dates
 
@@ -41,9 +45,11 @@ struct QuickAddTaskView: View {
     // `@Query categories` is not populated during init, so the category id is resolved to a
     // CategoryEntity once on appear. The guard flag keeps it "apply once, then user-overridable".
     @State private var didApplyListDefault = false
+    @State private var userPickedList = false
 
-    @Query private var categories: [CategoryEntity]
-    @Query private var tags: [TagEntity]
+    @Query(sort: [SortDescriptor(\CategoryEntity.sortOrder), SortDescriptor(\CategoryEntity.id)])
+    private var categories: [CategoryEntity]
+    @Query(sort: \TagEntity.id) private var tags: [TagEntity]
     @FocusState private var isTitleFocused: Bool
 
     // Default-due-today baseline (Enhancement B). When the keyword that drove an
@@ -92,30 +98,18 @@ struct QuickAddTaskView: View {
                             }
                             .onChange(of: title) { _, newValue in
                                 if newValue.isEmpty { notDates = [] }
-                                let detection = QuickAddDateParser.detect(in: newValue, ignoring: notDates)
-                                applyDateDetection(detection)
+                                applyTypedDate()
                             }
 
-                        // Live affordance: detected date hint (Enhancement C)
-                        if let detection = autoDetection {
-                            // Tap to say "that's not a date": the words stay in the title.
-                            Button {
-                                // A range belongs to the string it was found in, so detect again.
-                                guard let current = QuickAddDateParser.detect(in: title, ignoring: notDates) else { return }
-                                notDates.insert(String(title[current.range]))
-                                applyDateDetection(QuickAddDateParser.detect(in: title, ignoring: notDates))
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "calendar")
-                                    Text(detection.display)
-                                    Image(systemName: "xmark")
-                                }
-                                .font(InkFont.body(13))
-                                .foregroundStyle(InkColor.textSecondary)
+                        // What was read from the text. Tap one to say "that's not a date": the
+                        // words stay in the title.
+                        let read = parsed
+                        if read.dueDatePhrase != nil || read.reminderPhrase != nil || read.recurrencePhrase != nil {
+                            FlowLayout(spacing: 12) {
+                                readChip(read.dueDatePhrase, "calendar", "Remove date", "removeDate")
+                                readChip(read.recurrencePhrase, "repeat", "Remove repeat", "removeRepeat")
+                                readChip(read.reminderPhrase, "bell", "Remove reminder", "removeReminder")
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Remove date: \(detection.display)")
-                            .accessibilityIdentifier("removeDate")
                         }
 
                         // Notes field (expandable)
@@ -180,6 +174,7 @@ struct QuickAddTaskView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
+                        QuickAddDraft().store(draftKey)
                         dismiss()
                     }
                     .foregroundStyle(InkColor.textSecondary)
@@ -192,11 +187,18 @@ struct QuickAddTaskView: View {
                             .font(.title2)
                             .foregroundStyle(title.isEmpty ? InkColor.textMuted : accentOrange)
                     }
-                    .disabled(title.isEmpty)
+                    .disabled(title.isEmpty || saving)
+                    .accessibilityIdentifier("addTask.save")
                 }
             }
             .onAppear {
                 isTitleFocused = true
+                if !restoredDraft {
+                    restoredDraft = true
+                    let draft = QuickAddDraft.load(draftKey)
+                    if title.isEmpty { title = draft.title }
+                    if notes.isEmpty && !draft.notes.isEmpty { notes = draft.notes; showNotes = true }
+                }
                 // Apply the active list's category as an overridable default (UX-001).
                 // Runs once (guarded) and never stomps a selection the user already made.
                 if !didApplyListDefault {
@@ -209,6 +211,16 @@ struct QuickAddTaskView: View {
                 }
             }
         }
+        .onChange(of: title) { _, _ in storeDraft() }
+        .onChange(of: notes) { _, _ in storeDraft() }
+        .alert("That reminder would never ring", isPresented: Binding(get: { passedReminder != nil }, set: { if !$0 { passedReminder = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("\(passedReminder?.formatted(date: .abbreviated, time: .shortened) ?? "That time") has already passed. Pick a later time, or remove the reminder.")
+        }
+        .alert("Not added", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(failure ?? "") }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
@@ -266,15 +278,15 @@ struct QuickAddTaskView: View {
             }
         } label: {
             Label {
-                Text(priority == .none ? "Priority" : priority.displayName)
+                Text(shownPriority == .none ? "Priority" : shownPriority.displayName)
             } icon: {
-                Image(systemName: priority == .none ? "flag" : "flag.fill")
+                Image(systemName: shownPriority == .none ? "flag" : "flag.fill")
             }
             .font(InkFont.label())
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .background(priority == .none ? InkColor.durationPillBg : priorityColor(priority).opacity(0.15))
-            .foregroundStyle(priority == .none ? InkColor.textSecondary : priorityColor(priority))
+            .background(shownPriority == .none ? InkColor.durationPillBg : priorityColor(shownPriority).opacity(0.15))
+            .foregroundStyle(shownPriority == .none ? InkColor.textSecondary : priorityColor(shownPriority))
             .clipShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -302,9 +314,9 @@ struct QuickAddTaskView: View {
             }
         } label: {
             Label {
-                Text(selectedCategory?.name ?? "List")
+                Text(shownCategory?.name ?? "List")
             } icon: {
-                if let category = selectedCategory {
+                if let category = shownCategory {
                     Circle()
                         .fill(Color(hex: category.color ?? "#808080"))
                         .frame(width: 12, height: 12)
@@ -315,8 +327,8 @@ struct QuickAddTaskView: View {
             .font(InkFont.label())
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .background(selectedCategory != nil ? accent.opacity(0.15) : InkColor.durationPillBg)
-            .foregroundStyle(selectedCategory != nil ? accent : InkColor.textSecondary)
+            .background(shownCategory != nil ? accent.opacity(0.15) : InkColor.durationPillBg)
+            .foregroundStyle(shownCategory != nil ? accent : InkColor.textSecondary)
             .clipShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -331,15 +343,15 @@ struct QuickAddTaskView: View {
             }
         } label: {
             Label {
-                Text(duration != nil ? formatDuration(duration!) : "Duration")
+                Text(shownDuration != nil ? formatDuration(shownDuration!) : "Duration")
             } icon: {
                 Image(systemName: "clock")
             }
             .font(InkFont.label())
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .background(duration != nil ? InkColor.groupToday.opacity(0.15) : InkColor.durationPillBg)
-            .foregroundStyle(duration != nil ? InkColor.groupToday : InkColor.textSecondary)
+            .background(shownDuration != nil ? InkColor.groupToday.opacity(0.15) : InkColor.durationPillBg)
+            .foregroundStyle(shownDuration != nil ? InkColor.groupToday : InkColor.textSecondary)
             .clipShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -358,15 +370,15 @@ struct QuickAddTaskView: View {
             }
         } label: {
             Label {
-                Text(difficulty?.displayName ?? "Difficulty")
+                Text(shownDifficulty?.displayName ?? "Difficulty")
             } icon: {
-                EffortBars(difficulty: difficulty)
+                EffortBars(difficulty: shownDifficulty)
             }
             .font(InkFont.label())
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .background(difficulty != nil ? accent.opacity(0.15) : InkColor.durationPillBg)
-            .foregroundStyle(difficulty != nil ? accent : InkColor.textSecondary)
+            .background(shownDifficulty != nil ? accent.opacity(0.15) : InkColor.durationPillBg)
+            .foregroundStyle(shownDifficulty != nil ? accent : InkColor.textSecondary)
             .clipShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -385,19 +397,19 @@ struct QuickAddTaskView: View {
             }
         } label: {
             Label {
-                if selectedTagIds.isEmpty {
+                if shownTagIds.isEmpty {
                     Text("Tags")
                 } else {
-                    Text("\(selectedTagIds.count) tag\(selectedTagIds.count == 1 ? "" : "s")")
+                    Text("\(shownTagIds.count) tag\(shownTagIds.count == 1 ? "" : "s")")
                 }
             } icon: {
-                Image(systemName: selectedTagIds.isEmpty ? "tag" : "tag.fill")
+                Image(systemName: shownTagIds.isEmpty ? "tag" : "tag.fill")
             }
             .font(InkFont.label())
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .background(selectedTagIds.isEmpty ? InkColor.durationPillBg : InkColor.groupLater.opacity(0.15))
-            .foregroundStyle(selectedTagIds.isEmpty ? InkColor.textSecondary : InkColor.groupLater)
+            .background(shownTagIds.isEmpty ? InkColor.durationPillBg : InkColor.groupLater.opacity(0.15))
+            .foregroundStyle(shownTagIds.isEmpty ? InkColor.textSecondary : InkColor.groupLater)
             .clipShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -412,19 +424,19 @@ struct QuickAddTaskView: View {
             }
             if !hasReminder {
                 hasReminder = true
-                reminderDate = Date().addingTimeInterval(3600) // Default to 1 hour from now
+                reminderDate = parsed.reminderAt ?? Date().addingTimeInterval(3600) // typed, else in 1 hour
             }
         } label: {
             Label {
-                Text(hasReminder ? formatDateTime(reminderDate) : "Reminder")
+                Text(shownReminder.map(formatDateTime) ?? "Reminder")
             } icon: {
-                Image(systemName: hasReminder ? "bell.fill" : "bell")
+                Image(systemName: shownReminder != nil ? "bell.fill" : "bell")
             }
             .font(InkFont.label())
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .background(hasReminder ? InkColor.groupLater.opacity(0.15) : InkColor.durationPillBg)
-            .foregroundStyle(hasReminder ? InkColor.groupLater : InkColor.textSecondary)
+            .background(shownReminder != nil ? InkColor.groupLater.opacity(0.15) : InkColor.durationPillBg)
+            .foregroundStyle(shownReminder != nil ? InkColor.groupLater : InkColor.textSecondary)
             .clipShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -474,7 +486,7 @@ struct QuickAddTaskView: View {
                 Button("Clear") {
                     userTouchedDate = true
                     hasDueDate = false
-                    autoDetection = nil
+                    keepInTitle([parsed.dueDatePhrase, parsed.recurrencePhrase])
                     showDatePicker = false
                 }
                 .font(InkFont.body(15))
@@ -548,6 +560,7 @@ struct QuickAddTaskView: View {
                 Spacer()
                 Button("Clear") {
                     hasReminder = false
+                    keepInTitle([parsed.reminderPhrase])
                     showReminderPicker = false
                 }
                 .font(InkFont.body(15))
@@ -725,6 +738,7 @@ struct QuickAddTaskView: View {
                 // No list option
                 Button {
                     selectedCategory = nil
+                    userPickedList = true
                 } label: {
                     HStack(spacing: 12) {
                         Image(systemName: "folder")
@@ -751,6 +765,7 @@ struct QuickAddTaskView: View {
                 ForEach(categories) { category in
                     Button {
                         selectedCategory = category
+                        userPickedList = true
                     } label: {
                         HStack(spacing: 12) {
                             Circle()
@@ -812,12 +827,10 @@ struct QuickAddTaskView: View {
             .padding(.horizontal)
             .padding(.top, 12)
 
-            if tags.isEmpty {
-                Text("No tags available")
-                    .font(InkFont.body(15))
-                    .foregroundStyle(InkColor.textSecondary)
-                    .padding()
-            } else {
+            NewTagRow(selected: $selectedTagIds)
+                .padding(.horizontal)
+
+            if !tags.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(tags) { tag in
                         Button {
@@ -835,7 +848,7 @@ struct QuickAddTaskView: View {
                                 Text(tag.name)
                                     .foregroundStyle(InkColor.textPrimary)
                                 Spacer()
-                                if selectedTagIds.contains(tag.id) {
+                                if shownTagIds.contains(tag.id) {
                                     Image(systemName: "checkmark.circle.fill")
                                         .foregroundStyle(Color(hex: tag.color ?? "#10b981"))
                                 } else {
@@ -845,7 +858,7 @@ struct QuickAddTaskView: View {
                             }
                             .padding(.horizontal)
                             .padding(.vertical, 12)
-                            .background(selectedTagIds.contains(tag.id) ? Color(hex: tag.color ?? "#10b981").opacity(0.1) : Color.clear)
+                            .background(shownTagIds.contains(tag.id) ? Color(hex: tag.color ?? "#10b981").opacity(0.1) : Color.clear)
                         }
                         .buttonStyle(.plain)
 
@@ -897,60 +910,97 @@ struct QuickAddTaskView: View {
         return "\(minutes)m"
     }
 
-    // MARK: - Live Date Detection (Enhancement C)
+    // MARK: - What the typed text says
 
-    /// Apply the parser result to the Date chip, honoring manual-override precedence (§C.3).
-    private func applyDateDetection(_ detection: DateDetection?) {
-        if let detection {
-            // Always record for the live affordance + submit-strip.
-            autoDetection = detection
-            // Parsed wins until the user manually touches the date.
-            if !userTouchedDate {
-                hasDueDate = true
-                dueDate = detection.date
-            }
-        } else {
-            // Keyword was deleted. If the user hasn't manually overridden, revert to baseline.
-            if autoDetection != nil && !userTouchedDate {
-                if defaultDueToday {
-                    hasDueDate = true
-                    dueDate = Calendar.current.startOfDay(for: Date())
-                } else {
-                    hasDueDate = false
+    private var parsed: ParsedQuickAdd {
+        QuickAddParser.parse(title, lists: categories.map { (id: $0.id, name: $0.name) },
+                             tags: tags.map { (id: $0.id, name: $0.name) }, ignoring: notDates,
+                             readsRepeats: !session.mode.isServer)
+    }
+
+    private var shownPriority: Priority { priority != .none ? priority : parsed.priority ?? .none }
+    private var shownDifficulty: Difficulty? { difficulty ?? parsed.difficulty }
+    private var shownDuration: Int? { duration ?? parsed.duration }
+    private var shownReminder: Date? { hasReminder ? reminderDate : parsed.reminderAt }
+    /// Picked by hand, or typed as #name.
+    private var shownTagIds: Set<String> { selectedTagIds.union(parsed.tagIds) }
+    private var shownCategory: CategoryEntity? {
+        if userPickedList { return selectedCategory }
+        return parsed.categoryId.flatMap { id in categories.first { $0.id == id } } ?? selectedCategory
+    }
+
+    /// The date chip follows the text until the date is set by hand (§C.3).
+    private func applyTypedDate() {
+        guard !userTouchedDate else { return }
+        let typed = parsed.dueDate
+        hasDueDate = typed != nil || defaultDueToday
+        dueDate = typed ?? Calendar.current.startOfDay(for: Date())
+    }
+
+    private func keepInTitle(_ phrases: [ParsedQuickAdd.Phrase?]) {
+        notDates.formUnion(phrases.compactMap { $0?.source })
+    }
+
+    @ViewBuilder
+    private func readChip(_ phrase: ParsedQuickAdd.Phrase?, _ icon: String, _ action: String, _ identifier: String) -> some View {
+        if let phrase {
+            Button {
+                keepInTitle([phrase])
+                applyTypedDate()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: icon)
+                    Text(phrase.label)
+                    Image(systemName: "xmark")
                 }
+                .font(InkFont.body(13))
+                .foregroundStyle(InkColor.textSecondary)
             }
-            autoDetection = nil
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(action): \(phrase.label)")
+            .accessibilityIdentifier(identifier)
         }
     }
 
     // MARK: - Add Task
 
-    private func addTask() {
-        // Re-detect against the CURRENT title — a stored String.Index range from an
-        // earlier keystroke may be invalidated by later edits (§C.3 IMPORTANT).
-        let detection = QuickAddDateParser.detect(in: title, ignoring: notDates)
-        let dateStripped = detection.map { QuickAddDateParser.strip(title, range: $0.range) } ?? title
-        // Leading "remind me to" capture phrase → clean title (web parity, step 0).
-        let strippedTitle = QuickAddDateParser.stripReminderPhrase(dateStripped)
+    private var draftKey: String { "\(session.mode)" }
 
-        let draft = TaskDraft(
-            title: strippedTitle.trimmingCharacters(in: .whitespacesAndNewlines),
-            notes: notes.isEmpty ? nil : notes,
-            dueDate: hasDueDate ? dueDate : nil,
-            reminderAt: hasReminder ? reminderDate : nil,
-            duration: duration,
-            priority: priority,
-            difficulty: difficulty,
-            isImportant: isImportant,
-            categoryId: selectedCategory?.id,
-            tagIds: tags.filter { selectedTagIds.contains($0.id) }.map(\.id)
-        )
+    private func storeDraft() {
+        if restoredDraft { QuickAddDraft(title: title, notes: notes).store(draftKey) }
+    }
+
+    private func addTask() {
+        guard !saving else { return }
+        var choices = QuickAddChoices()
+        choices.dueDate = userTouchedDate ? .some(hasDueDate ? dueDate : nil) : nil
+        choices.reminderAt = hasReminder ? reminderDate : nil
+        choices.priority = priority == .none ? nil : priority
+        choices.difficulty = difficulty
+        choices.duration = duration
+        choices.categoryId = userPickedList ? .some(selectedCategory?.id) : nil
+        choices.defaultCategoryId = selectedCategory?.id
+        choices.defaultDueToday = defaultDueToday
+        choices.isImportant = isImportant
+        choices.notes = notes.isEmpty ? nil : notes
+        choices.tagIds = tags.filter { selectedTagIds.contains($0.id) }.map(\.id)
+        let draft = choices.draft(typed: title, parsed: parsed)
+
+        // as on the task page: a reminder for a time gone by is not saved as if it would ring
+        if let when = draft.reminderAt, ReminderTime.hasPassed(when) {
+            passedReminder = when
+            return
+        }
 
         // Saved through the LibraryWriter (server mode: pendingCreate, save, push).
+        saving = true
+        let draftKey = draftKey
         Task {
             do {
                 let id = try await writer.createTask(draft)
-                print("[QuickAddTaskView] Task \(id) saved")
+                QuickAddDraft().store(draftKey)
+                restoredDraft = false
+                dismiss()
                 // Schedule notifications
                 var d = FetchDescriptor<TaskEntity>(predicate: #Predicate { $0.id == id })
                 d.fetchLimit = 1
@@ -958,11 +1008,12 @@ struct QuickAddTaskView: View {
                     await notificationManager.updateNotificationsForTask(task)
                 }
             } catch {
-                print("[QuickAddTaskView] ERROR: Failed to save task: \(error)")
+                // the sheet stays open with everything typed
+                saving = false
+                AppLog.shared.log(.saveFailed, error: error)
+                failure = LibrarySession.failure("add the task", error) + " What you typed is kept."
             }
         }
-
-        dismiss()
     }
 }
 

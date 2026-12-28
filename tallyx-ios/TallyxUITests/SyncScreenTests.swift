@@ -57,7 +57,8 @@ final class SyncScreenTests: UITestCase {
         XCTAssertFalse(app.otherElements["sync.joining"].exists)
     }
 
-    /// (1) A code naming an unknown relay or local network host asks first, with "bring" off; Cancel changes nothing.
+    /// (1) A code naming an unknown relay or local network host asks first, with "bring" as chosen beside the code;
+    /// Cancel changes nothing.
     func testUnfamiliarAddressAsksAndCancelChangesNothing() async throws {
         try launch()
         await addTask("Keep me here")
@@ -82,7 +83,7 @@ final class SyncScreenTests: UITestCase {
             XCTAssertEqual(address.label, c.address, c.name)
             let bring = app.switches["sync.confirmBring"]
             await reveal(bring)
-            XCTAssertEqual(bring.value as? String, "0", "bring is off for an unfamiliar \(c.name)")
+            XCTAssertEqual(bring.value as? String, "1", "bring stays as chosen beside the code for an unfamiliar \(c.name)")
             XCTAssertEqual(bring.label, "Bring the 1 task on this device too")
             shot("1-confirm-\(c.name)")
 

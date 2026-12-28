@@ -8,6 +8,15 @@ import TallyxCore
 
 private let notifLog = Logger(subsystem: "io.tallyx.app", category: "Notifications")
 
+// MARK: - A tapped reminder
+
+/// The task a tapped notification asks for. The tab view shows it, also when the tap started the app.
+@MainActor @Observable
+final class NotificationTap {
+    static let shared = NotificationTap()
+    var taskId: String?
+}
+
 // MARK: - Notification Delegate
 
 class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
@@ -19,9 +28,10 @@ class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     // Handle notification tap
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
         let userInfo = response.notification.request.content.userInfo
-        if let taskId = userInfo["taskId"] as? String {
+        let opens = [UNNotificationDefaultActionIdentifier, "COMPLETE_TASK"].contains(response.actionIdentifier)
+        if opens, let taskId = userInfo["taskId"] as? String {
             notifLog.info("User interacted with notification for task: \(taskId)")
-            // TODO: Navigate to task
+            Task { @MainActor in NotificationTap.shared.taskId = taskId }
         }
         completionHandler()
     }
@@ -32,6 +42,8 @@ class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
 @MainActor
 final class NotificationManager: ObservableObject {
     static let shared = NotificationManager()
+    /// Posted when the person has answered iOS's permission question.
+    static let authorizationAnswered = Notification.Name("tallyx.notificationsAnswered")
 
     @Published var isAuthorized = false
 
@@ -67,18 +79,21 @@ final class NotificationManager: ObservableObject {
         do {
             let granted = try await center.requestAuthorization(options: [.alert, .badge, .sound])
             isAuthorized = granted
+            NotificationCenter.default.post(name: Self.authorizationAnswered, object: nil)
             notifLog.info("Requested notification authorization: \(granted)")
             return granted
         } catch {
+            AppLog.shared.log(.reminderFailed, error: error)
             notifLog.error("Failed to request notification authorization: \(error.localizedDescription)")
             return false
         }
     }
 
-    /// Ensure we have notification authorization, requesting if needed
+    /// Ensure we have notification authorization, requesting if needed. Only for something the person wants to
+    /// ring, and never over the first-run notice: accepting it schedules again, which asks then.
     private func ensureAuthorization() async -> Bool {
         await checkAuthorization()
-        if !isAuthorized {
+        if !isAuthorized, UserDefaults.standard.bool(forKey: Disclaimer.acceptedKey) {
             // Check if we can request
             let settings = await center.notificationSettings()
             if settings.authorizationStatus == .notDetermined {
@@ -94,12 +109,6 @@ final class NotificationManager: ObservableObject {
     func scheduleTaskReminder(taskId: String, title: String, reminderAt: Date) async {
         notifLog.info("scheduleTaskReminder called for task \(taskId) at \(reminderAt)")
 
-        // Try to get authorization if needed
-        guard await ensureAuthorization() else {
-            notifLog.warning("Notifications not authorized, cannot schedule reminder")
-            return
-        }
-
         // Don't schedule if reminder is in the past
         guard reminderAt > Date() else {
             notifLog.info("Reminder date is in the past, not scheduling")
@@ -111,6 +120,12 @@ final class NotificationManager: ObservableObject {
         notifLog.info("Reminders enabled in settings: \(remindersEnabled)")
         guard remindersEnabled else {
             notifLog.info("Reminders are disabled in settings")
+            return
+        }
+
+        // A coming reminder that is wanted: the moment to ask
+        guard await ensureAuthorization() else {
+            notifLog.warning("Notifications not authorized, cannot schedule reminder")
             return
         }
 
@@ -133,9 +148,10 @@ final class NotificationManager: ObservableObject {
         )
 
         do {
-            try await center.add(request)
+            try await add(request)
             notifLog.info("Successfully scheduled reminder for task \(taskId) at \(reminderAt)")
         } catch {
+            AppLog.shared.log(.reminderFailed, error: error)
             notifLog.error("Failed to schedule reminder: \(error.localizedDescription)")
         }
     }
@@ -145,7 +161,9 @@ final class NotificationManager: ObservableObject {
     func scheduleDueDateNotification(taskId: String, title: String, dueDate: Date) async {
         notifLog.info("scheduleDueDateNotification called for task \(taskId) due \(dueDate)")
 
-        guard await ensureAuthorization() else {
+        // Never asks: a new task is due today by default, which is not a request to be told
+        await checkAuthorization()
+        guard isAuthorized else {
             notifLog.warning("Notifications not authorized, cannot schedule due date notification")
             return
         }
@@ -188,11 +206,23 @@ final class NotificationManager: ObservableObject {
         )
 
         do {
-            try await center.add(request)
+            try await add(request)
             notifLog.info("Successfully scheduled due date notification for task \(taskId)")
         } catch {
+            AppLog.shared.log(.reminderFailed, error: error)
             notifLog.error("Failed to schedule due date notification: \(error.localizedDescription)")
         }
+    }
+
+    /// Add within iOS's limit, making room by dropping what matters less (`AlertBudget`).
+    private func add(_ request: UNNotificationRequest) async throws {
+        func alert(_ r: UNNotificationRequest) -> AlertBudget.Alert {
+            let next = (r.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate()
+            return AlertBudget.Alert(id: r.identifier, fires: next ?? .distantFuture)
+        }
+        let verdict = AlertBudget.admit(alert(request), to: await center.pendingNotificationRequests().map(alert))
+        center.removePendingNotificationRequests(withIdentifiers: verdict.remove)
+        if verdict.add { try await center.add(request) }
     }
 
     // MARK: - Cancel Notifications
@@ -215,17 +245,17 @@ final class NotificationManager: ObservableObject {
     func scheduleDailySummary() async {
         notifLog.info("scheduleDailySummary called")
 
-        guard await ensureAuthorization() else {
-            notifLog.warning("Notifications not authorized, cannot schedule daily summary")
-            return
-        }
-
         let dailySummaryEnabled = UserDefaults.standard.bool(forKey: "notifications.dailySummary")
         notifLog.info("Daily summary enabled: \(dailySummaryEnabled)")
         guard dailySummaryEnabled else {
             // Remove existing daily summary if disabled
             center.removePendingNotificationRequests(withIdentifiers: ["daily-summary"])
             notifLog.info("Daily summary disabled, removed existing")
+            return
+        }
+
+        guard await ensureAuthorization() else {
+            notifLog.warning("Notifications not authorized, cannot schedule daily summary")
             return
         }
 
@@ -253,9 +283,10 @@ final class NotificationManager: ObservableObject {
         )
 
         do {
-            try await center.add(request)
+            try await add(request)
             notifLog.info("Successfully scheduled daily summary at \(hour):00")
         } catch {
+            AppLog.shared.log(.reminderFailed, error: error)
             notifLog.error("Failed to schedule daily summary: \(error.localizedDescription)")
         }
     }

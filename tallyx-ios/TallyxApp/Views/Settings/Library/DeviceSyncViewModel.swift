@@ -10,7 +10,6 @@ final class DeviceSyncViewModel: ObservableObject {
     let runtime: DeviceLibraryRuntime
     let session: LibrarySession
 
-    @Published var relayText: String
     @Published var originText = ""
     @Published var joinText = ""
     @Published var message: String?
@@ -39,7 +38,6 @@ final class DeviceSyncViewModel: ObservableObject {
     init(runtime: DeviceLibraryRuntime, session: LibrarySession) {
         self.runtime = runtime
         self.session = session
-        self.relayText = runtime.signInRelayURL ?? ""
     }
 
     var config: LibrarySyncConfig { runtime.config }
@@ -99,8 +97,16 @@ final class DeviceSyncViewModel: ObservableObject {
         run { try self.runtime.chooseCurrentRelayForSignIn(confirmed: address) }
     }
 
-    func turnOnRelay() { run { try await self.runtime.turnOnRelay(url: self.relayText) } }
-    func turnOffRelay() { run { await self.runtime.turnOffRelay() } }
+    func turnOffRelay() {
+        run {
+            let had = self.runtime.hasKey
+            await self.runtime.turnOffRelay()
+            // with nothing left to sync through, the key is gone: the other devices cannot come back with it
+            if had && !self.runtime.hasKey {
+                self.session.notice = "Sync is off. To sync your other devices again, pair each one with a new code."
+            }
+        }
+    }
     func deleteRelayCopy() { run { try await self.runtime.deleteRelayCopy() } }
 
     // MARK: Devices and backup
@@ -159,7 +165,8 @@ final class DeviceSyncViewModel: ObservableObject {
     /// Not through `run`: a join can wait for the other device for a long time and must stay cancellable.
     func joinCode(_ code: String, sameLibrary: Bool = false) {
         if let address = session.unfamiliarAddress(code: code) {
-            bringUnfamiliar = false
+            // the confirmation offers what was chosen beside the code, and can still be switched off there
+            bringUnfamiliar = bring
             confirm = UnfamiliarJoin(code: code, sameLibrary: sameLibrary, address: address)
             return
         }
@@ -212,7 +219,8 @@ final class DeviceSyncViewModel: ObservableObject {
         run {
             try await self.runtime.removeDevice()
             self.showCode = true
-            self.message = "Done. Enter the new code on every device you keep."
+            // an alert: the foot of this long page is out of sight
+            self.session.notice = "Done. Enter the new code on every device you keep."
         }
     }
 
@@ -225,6 +233,7 @@ final class DeviceSyncViewModel: ObservableObject {
         Task {
             do { try await work() } catch {
                 if (error as? LibrarySyncError) == .signInNeeded { needsSignIn = true }
+                AppLog.shared.log(.syncFailed, error: error)
                 message = error.localizedDescription
             }
             busy = false

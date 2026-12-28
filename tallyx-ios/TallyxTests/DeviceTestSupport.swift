@@ -60,6 +60,13 @@ final class TestEngine: DeviceEngine {
         snapshot = await e.persisted
         return out
     }
+    @discardableResult
+    func merge(_ changes: [Change]) async throws -> [Change] {
+        let e = try await holder.get()
+        let out = try await e.merge(stamped: changes)
+        snapshot = await e.persisted
+        return out
+    }
     var pendingChanges: Int { snapshot?.outboxChanges.count ?? 0 }
     var outbox: [Change] { snapshot?.outboxChanges ?? [] }
     func refresh() async throws { let e = try await holder.get(); snapshot = await e.persisted }
@@ -145,6 +152,7 @@ final class DeviceLib {
     /// entity tables equal `project(state)`. Run after every D2 test.
     func assertProjection(file: StaticString = #filePath, line: UInt = #line) async throws {
         let st = try await state()
+        let repeats = Dictionary(tasks.map { ($0.id, $0.recurrence) }) { a, _ in a } // before `load`, which fills in a missing one
         let loaded = try await store.load()
         XCTAssertEqual(loaded.map { canonicalState($0.state) }, canonicalState(st), "DSRecordEntity rows equal the state", file: file, line: line)
 
@@ -165,6 +173,7 @@ final class DeviceLib {
             XCTAssertEqual(t.duration, r["duration"]?.safeInt, "duration \(t.id)", file: file, line: line)
             XCTAssertEqual(t.sortOrder, r["sortOrder"]?.numberValue, "sortOrder \(t.id)", file: file, line: line)
             XCTAssertEqual(t.parentTaskId, r["parentTaskId"]?.stringValue, "parent \(t.id)", file: file, line: line)
+            XCTAssertEqual(try repeats[t.id]?.map(JSON.parse) ?? .null, r["recurrence"] ?? .null, "recurrence \(t.id)", file: file, line: line)
             XCTAssertEqual(t.category?.id, r["categoryId"]?.stringValue, "category \(t.id)", file: file, line: line)
             XCTAssertEqual(Set(t.tags.map(\.id)), Set((r["tagIds"]?.arrayValue ?? []).compactMap(\.stringValue)), "tags \(t.id)", file: file, line: line)
             XCTAssertEqual(t.dueDate.map(dayString), r["dueDate"]?.stringValue, "dueDate \(t.id)", file: file, line: line)

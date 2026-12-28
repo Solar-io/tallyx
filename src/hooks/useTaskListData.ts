@@ -7,6 +7,8 @@ import { useTasksQuery } from '@/hooks/useTasks';
 import { useCurrentDate } from '@/hooks/useCurrentDate';
 import { useListFilter } from '@/hooks/useListFilter';
 import { applyListFilter, isFiltering } from '@/lib/listFilter';
+import type { LocalTask } from '@/lib/localdb/db';
+import { buildComparator } from '@/lib/localdb/views';
 import { LIST_MAX } from '@/lib/listLimit';
 import type { TaskWithRelations } from '@/types';
 
@@ -95,6 +97,13 @@ export function useTaskListData() {
 
     // Combine root tasks and visible subtasks for display
     const allTasksForDisplay = [...rootTasks, ...visibleSubtasks];
+    // Tasks and subtasks arrive as two sorted runs. Where the view orders by urgency or time they are
+    // one list, as on iPhone: a subtask due sooner goes above a task due later.
+    if (!selectedCategoryId && (currentView === 'today' || currentView === 'reminders')) {
+      const { sortBy, sortOrder, sortBy2, sortOrder2 } = getViewSettings(currentView);
+      const compare = buildComparator({ view: currentView, sortBy, sortOrder, sortBy2, sortOrder2 });
+      allTasksForDisplay.sort((a, b) => compare(a as unknown as LocalTask, b as unknown as LocalTask));
+    }
 
     // Get groupBy: list mode never groups; otherwise honor the view's setting.
     const currentViewSettings = getViewSettings(currentView);
@@ -262,7 +271,7 @@ export function useTaskListData() {
     return groupTasks(allTasksForDisplay);
   // currentDate and settings.groupBy are read through the clock and the store: they say when to regroup.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentView, settings.groupBy, selectedCategoryId, currentDate, trimmedSearch, listFilter, getViewSettings]);
+  }, [currentView, settings.sortBy, settings.sortOrder, settings.sortBy2, settings.sortOrder2, settings.groupBy, selectedCategoryId, currentDate, trimmedSearch, listFilter, getViewSettings]);
 
   const open = useCallback((groups: TaskGroup[]) => groups
     .filter((g) => !collapsedGroups.has(g.label))

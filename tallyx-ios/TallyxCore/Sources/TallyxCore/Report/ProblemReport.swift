@@ -2,8 +2,8 @@
 // Copyright (C) 2026 solar.io
 //
 // "Report a problem" on the iPhone, the same report the web app sends (src/lib/report/report.ts):
-// what the person types, the app version and the platform. No tasks, no screenshot, no error text
-// (the iPhone app attaches no errors at all). A stored zip of report.json, notes.md and
+// what the person types, the app version, the platform and, unless unticked, the recent entries of the
+// error log (AppLog.swift): error types and code positions. No tasks, no screenshot, no error text. A stored zip of report.json, notes.md and
 // context.json, sealed to the app's public key (ReportSeal.swift), signed and uploaded
 // (ReportUpload.swift), or kept sealed on disk until the server answers.
 
@@ -47,9 +47,13 @@ public struct ReportFacts: Equatable, Sendable {
     public var version: String
     public var platform: String
 
-    public init(version: String, platform: String) {
+    /// Recent problems from the error log, when the person leaves the box ticked.
+    public var errors: [LogEntry]
+
+    public init(version: String, platform: String, errors: [LogEntry] = []) {
         self.version = version
         self.platform = platform
+        self.errors = errors
     }
 
     public static func current(bundle: Bundle = .main) -> ReportFacts {
@@ -64,8 +68,15 @@ public struct ReportFacts: Equatable, Sendable {
             platform: "iPhone app; iOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion); \(model)")
     }
 
-    /// context.json: the same keys the web app sends. `recentErrors` is always empty here.
-    var context: [String: Any] { ["version": version, "platform": platform, "recentErrors": [String]()] }
+    /// context.json: the same keys the web app sends.
+    var context: [String: Any] {
+        let recent = errors.map { e -> [String: String] in
+            var row = ["at": e.at, "source": e.event.rawValue, "name": e.name ?? e.status.map { "status \($0)" } ?? "Error"]
+            row["location"] = e.location
+            return row
+        }
+        return ["version": version, "platform": platform, "recentErrors": recent]
+    }
 
     /// The same, as the form shows it.
     public var preview: String {
@@ -95,6 +106,7 @@ public struct ProblemReport: Sendable {
         var lines = ["Tallyx \(kind == .bug ? "problem report" : "idea")", "Version: \(facts.version)", "Platform: \(facts.platform)"]
         if !trimmedEmail.isEmpty { lines.append("Email: \(trimmedEmail)") }
         lines += ["", notes.trimmingCharacters(in: .whitespacesAndNewlines)]
+        if !facts.errors.isEmpty { lines += ["", "Recent errors:"] + facts.errors.map { "- \($0.line)" } }
         return lines.joined(separator: "\n")
     }
 
@@ -161,13 +173,14 @@ public final class ProblemReporter {
             return ReportResult(ok: true, message: "Sent. Your report ID is \(id).")
         case .rejected(_, _, let message):
             return ReportResult(ok: false, message: message)
-        case .retry(_, let after, let message):
+        case .retry(let status, let after, let message):
             do {
                 try outbox.enqueue(sealed, lastError: message, retryAfter: after)
             } catch {
                 return ReportResult(ok: false, message: "Could not send it, or save it to send later. Use Copy report text to keep it.")
             }
-            return ReportResult(ok: true, message: "Could not reach the report server. Your report is saved and will be sent later.")
+            let why = status == nil ? "Could not reach the report server." : message
+            return ReportResult(ok: true, message: "\(why) Your report is saved and will be sent later.")
         }
     }
 

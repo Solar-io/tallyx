@@ -59,7 +59,13 @@ function describe(mode: Exclude<StorageMode, 'relay'>, config: TallyxConfig): Mo
 const initialsOf = (name: string) => name.trim().slice(0, 2).toUpperCase() || 'TX';
 
 /** The library in use: its name (renameable) and, when it syncs by relay, how sync is going. */
-function LibrarySummary({ libraryId, name, relayOn }: { libraryId: string; name: string; relayOn: boolean }) {
+function LibrarySummary({ libraryId, name, relayOn, hostJoin }: {
+  libraryId: string;
+  name: string;
+  relayOn: boolean;
+  /** "I already use Tallyx" below can join a computer that hosts. */
+  hostJoin: boolean;
+}) {
   const { status, relay: relayEngine } = useEngineStatus();
   const line = useRelayLine(status, relayOn && relayEngine);
   const [editing, setEditing] = useState(false);
@@ -134,7 +140,9 @@ function LibrarySummary({ libraryId, name, relayOn }: { libraryId: string; name:
             <div className="min-w-0 flex-1">
               <div className="truncate text-foreground" style={{ fontSize: '15px', fontWeight: 500 }} data-testid="library-name">{name}</div>
               <div className="text-muted-foreground" style={{ fontSize: '13px' }}>
-                {relayOn ? (status.lanOnly ? 'Synced on the local network' : 'Synced between your devices') : 'On this device only'}
+                {!relayOn ? 'On this device only'
+                  : line.cloudOff ? 'Kept on this device'
+                  : status.lanOnly ? 'Synced on the local network' : 'Synced between your devices'}
               </div>
             </div>
             <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Rename ${name}`}>
@@ -155,6 +163,12 @@ function LibrarySummary({ libraryId, name, relayOn }: { libraryId: string; name:
               </Button>
             )}
           </div>
+          {line.cloudOff && hostJoin && (
+            <p className="text-muted-foreground" style={{ fontSize: '13px' }} data-testid="cloud-off-help">
+              To sync with your Mac instead: under “I already use Tallyx” below, enter the code from your Mac and tick
+              “Bring the tasks on this device too”. Anything you added separately on both will appear twice.
+            </p>
+          )}
           {status.relay?.mailboxGone && !status.lanOnly && (
             <p className="text-muted-foreground" style={{ fontSize: '13px' }}>
               The sync service no longer has this library. Your tasks are still here. Turn sync on again, or pair with
@@ -255,7 +269,7 @@ export function WhereTasksLive() {
           {needsHttps && (
             <p className="text-sm text-amber-800 dark:text-amber-300" role="alert" data-testid="sync-needs-https">{needsHttps}</p>
           )}
-          {libraryId && <LibrarySummary libraryId={libraryId} name={libraryName} relayOn={relayOn} />}
+          {libraryId && <LibrarySummary libraryId={libraryId} name={libraryName} relayOn={relayOn} hostJoin={modes.includes('lan') && !isDesktop()} />}
 
           <ul className="space-y-3" aria-label="Storage options">
             {modes.map((m) => {
@@ -272,8 +286,8 @@ export function WhereTasksLive() {
                 );
               }
               if (m === 'relay') return null;
-              if (m === 'lan' && deviceMode && relayUrl) {
-                return <LocalNetworkOption key={m} libraryId={libraryId} relayOn={relayOn} />;
+              if (m === 'lan' && deviceMode && (relayUrl || !isDesktop())) {
+                return <LocalNetworkOption key={m} libraryId={libraryId} relayOn={relayOn} relayAvailable={Boolean(relayUrl)} />;
               }
               return (
                 <PlainRow
@@ -290,7 +304,7 @@ export function WhereTasksLive() {
           </ul>
 
           {canJoin && (
-            <JoinLibrary ownRelayUrl={relayUrl} currentLibraryName={libraryName} currentLibraryId={libraryId ?? undefined} />
+            <JoinLibrary ownRelayUrl={relayUrl} hostField={modes.includes('lan') && !isDesktop()} currentLibraryName={libraryName} currentLibraryId={libraryId ?? undefined} />
           )}
 
           {libraryId && <LibraryList activeLibraryId={libraryId} ownRelayUrl={relayUrl} />}

@@ -26,6 +26,10 @@ export default function HelpPage() {
         <p className="mt-1 text-muted-foreground" style={{ fontSize: '13px' }}>
           If something is wrong: reload Tallyx, check the log below, then restore a backup (Backup &amp; Restore) or start clean.
         </p>
+        <p className="mt-1 text-muted-foreground" style={{ fontSize: '13px' }}>
+          Where this device keeps your tasks, Tallyx warns you when no backup has succeeded for more than a day. The
+          warning clears by itself after the next good one; Backup &amp; Restore shows what is wrong.
+        </p>
       </div>
 
       <section className="space-y-2">

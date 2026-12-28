@@ -98,6 +98,10 @@ const SECONDARY_FIELDS = ['dueDate', 'priority', 'difficulty', 'duration', 'crea
 
 type Cmp = (a: LocalTask, b: LocalTask) => number;
 
+const flaggedRank = (t: LocalTask) => (t.isImportant || t.priority === 'high' ? 0 : 1);
+/** A stored time as a number: the text forms differ between writers ("Z", ".000Z"). */
+const instant = (at: string | null | undefined) => (at == null ? null : new Date(at).getTime());
+
 /** SQLite order: NULL is smaller than any value, and text/ints compare in binary order. */
 function cmpValue(a: unknown, b: unknown): number {
   if (a == null && b == null) return 0;
@@ -128,13 +132,28 @@ function termFor(field: string, dir: 'asc' | 'desc'): Cmp[] {
 
 export function buildComparator(f: ViewFilters): Cmp {
   const primary = f.sortBy ?? 'sortOrder';
-  const terms = termFor(primary, f.sortOrder ?? 'asc');
+  const dir = f.sortOrder ?? 'asc';
+  // Three views have their own default order (see `buildTaskOrderBy`).
+  const own = primary === 'sortOrder' ? f.view : undefined;
+  const sign = dir === 'desc' ? -1 : 1;
+  const terms: Cmp[] =
+    own === 'completed'
+      ? [
+          (a, b) => Number(a.completedAt == null) - Number(b.completedAt == null),
+          (a, b) => -sign * cmpValue(a.completedAt, b.completedAt),
+          ...termFor('sortOrder', 'asc'),
+        ]
+      : own === 'reminders'
+        ? [(a, b) => sign * cmpValue(instant(a.reminderAt), instant(b.reminderAt)), ...termFor('sortOrder', 'asc')]
+        : own === 'today'
+          ? [(a, b) => sign * (flaggedRank(a) - flaggedRank(b)), ...termFor('priority', dir), ...termFor('sortOrder', 'asc')]
+          : termFor(primary, dir);
   const second = f.sortBy2;
   if (primary !== 'sortOrder' && second && second !== 'none' && second !== primary && SECONDARY_FIELDS.includes(second)) {
     terms.push(...termFor(second, f.sortOrder2 ?? 'asc'));
   }
   if (primary !== 'sortOrder') terms.push((a, b) => cmpValue(a.sortOrder, b.sortOrder));
-  terms.push((a, b) => cmpValue(a.id, b.id));
+  terms.push((a, b) => cmpValue(a.createdAt, b.createdAt) || cmpValue(a.id, b.id));
   return (a, b) => {
     for (const t of terms) {
       const c = t(a, b);
@@ -208,7 +227,7 @@ export function getTask(snap: Snapshot, id: string) {
 }
 
 export function listSubtasks(snap: Snapshot, parentId: string) {
-  const subs = snap.tasks.filter((t) => t.parentTaskId === parentId).sort((a, b) => cmpValue(a.sortOrder, b.sortOrder) || cmpValue(a.id, b.id));
+  const subs = snap.tasks.filter((t) => t.parentTaskId === parentId).sort((a, b) => cmpValue(a.sortOrder, b.sortOrder) || cmpValue(a.createdAt, b.createdAt) || cmpValue(a.id, b.id));
   return { subtasks: toRows(subs, snap) };
 }
 

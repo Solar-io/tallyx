@@ -176,6 +176,8 @@ export interface EngineStatus {
   relay?: RelayStatus;
   /** The library has no relay, only a local network host: `state` and `failures` then describe that host. */
   lanOnly?: boolean;
+  /** This copy has cloud sync off and the library has no host, so the sync service it records goes unused. */
+  cloudOff?: boolean;
   /** Only when this library has a local network host configured. */
   lan?: LanStatus;
 }

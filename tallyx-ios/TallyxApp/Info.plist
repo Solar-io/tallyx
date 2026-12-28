@@ -17,7 +17,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.2</string>
+	<string>0.3.8</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -30,7 +30,7 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>4</string>
+	<string>5</string>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>tallyx</string>
@@ -64,6 +64,8 @@
 	<string>$(TALLYX_REPORT_PUBKEY)</string>
 	<key>TallyxReportSigningKey</key>
 	<string>$(TALLYX_REPORT_HMAC)</string>
+	<key>TallyxServerSignIn</key>
+	<string>$(TALLYX_SERVER_SIGN_IN)</string>
 	<key>TallyxSupabaseAnonKey</key>
 	<string>$(TALLYX_SUPABASE_ANON_KEY)</string>
 	<key>TallyxSupabaseURL</key>
@@ -85,11 +87,6 @@
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 	</dict>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>fetch</string>
-		<string>remote-notification</string>
-	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIRequiresFullScreen</key>

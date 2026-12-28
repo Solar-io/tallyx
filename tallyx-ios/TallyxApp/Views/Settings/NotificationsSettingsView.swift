@@ -125,6 +125,7 @@ struct NotificationsSettingsView: View {
                 .listRowBackground(InkColor.cardSurface)
             }
 
+            #if DEBUG
             // Debug/Status Section
             Section {
                 statusRow("Pending Notifications", icon: "bell.badge", value: "\(pendingNotificationCount)")
@@ -154,6 +155,7 @@ struct NotificationsSettingsView: View {
                 Text("Scheduled Notifications").inkGroupHeader()
             }
             .listRowBackground(InkColor.cardSurface)
+            #endif
 
             // Info Section
             Section {
@@ -258,11 +260,11 @@ struct NotificationsSettingsView: View {
     }
 
     private func requestPermission() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { granted, error in
-            DispatchQueue.main.async {
-                self.notificationsEnabled = granted
-                self.permissionStatus = granted ? .authorized : .denied
-            }
+        Task {
+            let granted = await notificationManager.requestAuthorization()
+            notificationsEnabled = granted
+            permissionStatus = granted ? .authorized : .denied
+            if granted { await notificationManager.syncAllNotifications(tasks: tasks) }
         }
     }
 

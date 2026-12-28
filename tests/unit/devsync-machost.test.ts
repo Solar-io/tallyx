@@ -11,12 +11,13 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { createServer } from 'node:net';
 import { createInterface } from 'node:readline';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { createId } from '@paralleldrive/cuid2';
 import { RelayClient, deriveKeys, generateLibraryKey } from '@/lib/devsync/core';
 import { RelayDeviceEngine } from '@/lib/devsync/engine';
-import { OtherHostError, turnOffHosting, turnOnHosting } from '@/lib/devsync/host';
+import { OtherHostError, setHostOrigins, turnOffHosting, turnOnHosting, webOrigin, WebAddressError } from '@/lib/devsync/host';
 import { beginJoin, completeJoin, runJoin } from '@/lib/devsync/join';
 import { readPairingCode } from '@/lib/devsync/pairing';
 import { turnOffRelay } from '@/lib/devsync/relay';
@@ -163,6 +164,63 @@ describe('turning a computer into the host', () => {
   });
 });
 
+describe('web pages allowed to connect', () => {
+  it('none by default; kept, as browsers send them, through off and on', async () => {
+    const { deviceDb } = await library();
+    const asked: (string[] | undefined)[] = [];
+    const { control } = fakeControl();
+    const spy: LanHostControl = { ...control, start: (o) => { asked.push(o.origins); return control.start(o); } };
+    await turnOnHosting(deviceDb, spy);
+    expect(asked).toEqual([[]]);
+    expect((await readLanHost(deviceDb))!.origins).toBeUndefined();
+    await setHostOrigins(deviceDb, ['https://Tasks.Example.test:443/', 'http://localhost:3000', 'https://tasks.example.test']);
+    const kept = ['https://tasks.example.test', 'http://localhost:3000'];
+    expect((await readLanHost(deviceDb))!.origins).toEqual(kept);
+    await turnOffHosting(deviceDb, spy);
+    await turnOnHosting(deviceDb, spy);
+    expect(asked.at(-1)).toEqual(kept);
+    expect((await readLanHost(deviceDb))!.origins).toEqual(kept);
+  });
+
+  it('only a bare web origin is taken', () => {
+    for (const bad of ['', '*', 'null', 'tasks.example.test', 'https://tasks.example.test/app', 'https://*.example.test',
+      'https://me@10.0.0.2', 'https://example.test?x=1', 'file:///tmp', 'tauri://localhost']) {
+      expect(() => webOrigin(bad), bad).toThrow(WebAddressError);
+    }
+  });
+
+  it('plain http only for this computer or its network', () => {
+    for (const bad of ['http://public.example.test', 'http://public.example.test:3000', 'http://8.8.8.8', 'http://localhost.example.test', 'http://[2001:db8::1]']) {
+      expect(() => webOrigin(bad), bad).toThrow(WebAddressError);
+    }
+    for (const good of ['https://public.example.test', 'http://localhost:3000', 'http://127.0.0.1:5350', 'http://192.168.1.20', 'http://study.local:8765', 'http://[::1]:8']) {
+      expect(webOrigin(good)).toBe(good);
+    }
+  });
+
+  it('a host that cannot start is asked again until it does, with the same port', async () => {
+    const store = await library();
+    await turnOnHosting(store.deviceDb, fakeControl().control);
+    const asked: number[] = [];
+    const control: LanHostControl = {
+      ...fakeControl().control,
+      start: async (o) => {
+        asked.push(o.port);
+        if (asked.length < 3) throw 'port 4000 is in use';
+        return { port: o.port, name: 'Test-Mac.local' };
+      },
+    };
+    const engine = new RelayDeviceEngine(store, () => {}, {
+      relayUrl: undefined, lanHost: control, hostRetryMs: 30, lanFetch: async () => { throw new TypeError('down'); },
+    });
+    engines.push(engine);
+    engine.start();
+    await vi.waitFor(() => expect(engine.status.lastError).toContain('port 4000 is in use'), { timeout: 8000 });
+    await vi.waitFor(() => expect(asked).toEqual([4000, 4000, 4000, 4000]), { timeout: 8000 });
+    expect((await readLanHost(store.deviceDb))!.port).toBe(4000);
+  });
+});
+
 const BIN = process.env.TALLYX_LANHOST_BIN;
 
 describe.skipIf(!BIN)('with the real host program', () => {
@@ -183,14 +241,16 @@ describe.skipIf(!BIN)('with the real host program', () => {
   };
   // the same steps as desktop/src-tauri/src/lanhost.rs
   const control: LanHostControl = {
-    start: async ({ mailboxId, authKey, port }) => {
+    start: async ({ mailboxId, authKey, port, origins = [] }) => {
       await end();
-      child = spawn(BIN!, ['--data', path.join(data, mailboxId), '--port', String(port)], { stdio: ['pipe', 'pipe', 'inherit'] });
+      const args = ['--data', path.join(data, mailboxId), '--port', String(port), ...origins.flatMap((o) => ['--origin', o])];
+      child = spawn(BIN!, args, { stdio: ['pipe', 'pipe', 'inherit'] });
       child.stdin!.write(`${mailboxId} ${authKey}\n`);
       const line = await new Promise<string>((resolve, reject) => {
         createInterface({ input: child!.stdout! }).once('line', resolve);
         child!.once('exit', (c) => reject(new Error(`host exited ${c}`)));
       });
+      if (!line.startsWith('listening ')) throw new Error(line);
       return { port: Number(line.split(' ')[1]), name };
     },
     stop: end,
@@ -280,10 +340,76 @@ describe.skipIf(!BIN)('with the real host program', () => {
     expect(forged.status).toBe(401);
 
     const stranger = await deriveKeys(generateLibraryKey());
-    expect((await new RelayClient({ baseUrl: base, keys: stranger }).register()).status).toBe(507);
+    expect((await new RelayClient({ baseUrl: base, keys: stranger }).register()).status).toBe(429);
 
     await control.stop();
     await expect(fetch(`${base}/v1/info`)).rejects.toThrow();
+  }, 30_000);
+
+  it('a listed web page gets in with the key only; every other page and library is refused', async () => {
+    const keys = await deriveKeys(generateLibraryKey());
+    const listed = 'https://tasks.example.test';
+    const { port } = await control.start({ mailboxId: keys.mailboxId, authKey: keys.authKey, port: 0, origins: [listed] });
+    const base = `http://127.0.0.1:${port}`;
+    const page = `/v1/m/${keys.mailboxId}/e?limit=10`;
+    const from = (origin: string) => (url: string, init: { method: string; headers: Record<string, string>; body?: string }) =>
+      fetch(url, { ...init, headers: { ...init.headers, origin } });
+    const preflight = (origin: string) => fetch(`${base}${page}`, { method: 'OPTIONS', headers: { origin, 'access-control-request-method': 'GET' } });
+
+    const allowed = await preflight(listed);
+    expect(allowed.status).toBe(204);
+    expect(allowed.headers.get('access-control-allow-origin')).toBe(listed);
+    expect((await new RelayClient({ baseUrl: base, keys, lan: true, fetch: from(listed) as never }).getPage(null, 10)).status).toBe(200);
+    for (const other of ['https://evil.example.test', 'http://tasks.example.test', 'https://tasks.example.test:8443', 'null']) {
+      const refused = await preflight(other);
+      expect(refused.status, other).toBe(403);
+      expect(refused.headers.get('access-control-allow-origin'), other).toBeNull();
+      expect((await new RelayClient({ baseUrl: base, keys, lan: true, fetch: from(other) as never }).getPage(null, 10)).status, other).toBe(403);
+    }
+    // the listed page, without the key
+    for (const [method, target] of [['GET', page], ['GET', `/v1/m/${keys.mailboxId}/snapshot`], ['DELETE', `/v1/m/${keys.mailboxId}`]]) {
+      expect((await fetch(`${base}${target}`, { method, headers: { origin: listed } })).status, `${method} ${target}`).toBe(401);
+    }
+    // the listed page, with another library's key
+    const other = new RelayClient({ baseUrl: base, keys: await deriveKeys(generateLibraryKey()), fetch: from(listed) as never });
+    expect((await other.getPage(null, 10)).status).toBe(404);
+    expect((await other.register()).status).toBe(429);
+    await control.stop();
+  }, 30_000);
+
+  it('a saved port that is taken is an error, never another port', async () => {
+    const keys = await deriveKeys(generateLibraryKey());
+    for (const address of ['127.0.0.1', '0.0.0.0']) {
+      const squatter = createServer();
+      const port = await new Promise<number>((r) => squatter.listen(0, address, () => r((squatter.address() as { port: number }).port)));
+      try {
+        await expect(control.start({ mailboxId: keys.mailboxId, authKey: keys.authKey, port }), address).rejects.toThrow('port-busy');
+      } finally {
+        await new Promise((r) => squatter.close(r));
+      }
+      // free again: the same port is taken up
+      expect((await control.start({ mailboxId: keys.mailboxId, authKey: keys.authKey, port })).port).toBe(port);
+      await control.stop();
+    }
+  }, 30_000);
+
+  it('turning hosting on again with its port taken changes nothing: the port is never replaced', async () => {
+    const { deviceDb } = await library();
+    await turnOnHosting(deviceDb, control);
+    const { port } = (await readLanHost(deviceDb))!;
+    await turnOffHosting(deviceDb, control);
+    const squatter = createServer();
+    await new Promise<void>((r) => squatter.listen(port, '0.0.0.0', () => r()));
+    try {
+      await expect(turnOnHosting(deviceDb, control)).rejects.toThrow('port-busy');
+      expect(await readLanHost(deviceDb)).toEqual({ on: false, port, name });
+      expect(await readLanUrl(deviceDb)).toBeUndefined();
+    } finally {
+      await new Promise((r) => squatter.close(r));
+    }
+    await turnOnHosting(deviceDb, control);
+    expect((await readLanHost(deviceDb))!.port).toBe(port);
+    await control.stop();
   }, 30_000);
 
   it('a captured request cannot be turned into a change: stale, altered and repeated writes, and old answers', async () => {

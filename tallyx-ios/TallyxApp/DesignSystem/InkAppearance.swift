@@ -9,9 +9,8 @@ import UIKit
 //
 // All colors use dynamic `UIColor` closures (adaptive light/dark), mirroring the
 // `Color(inkDark:inkLight:)` pattern in InkColor.swift, so both schemes render
-// Ink without re-running configure(). Per plan R7, all THREE navigation-bar
-// appearance slots (standard + scrollEdge + compact) are set together to avoid
-// translucent-vs-opaque flicker; the same is done for the tab bar.
+// Ink without re-running configure(). The bar over scrolled rows (standard + compact)
+// is opaque; at rest (scrollEdge) it is clear, or it would cover the large title.
 
 enum InkAppearance {
 
@@ -92,10 +91,15 @@ enum InkAppearance {
         appearance.buttonAppearance = buttonAppearance
         appearance.doneButtonAppearance = buttonAppearance
 
+        // At rest the bar is clear. Since iOS 26 the large title of a page that scrolls is drawn beneath the
+        // bar's background, so an opaque one leaves an empty gap where the title belongs. The page behind has
+        // the same canvas colour, and the opaque bar takes over as soon as rows scroll under it.
+        let atRest = appearance.copy()
+        atRest.configureWithTransparentBackground()
+
         let proxy = UINavigationBar.appearance()
-        // R7: set all three slots so opaque/translucent transitions don't flicker.
         proxy.standardAppearance = appearance
-        proxy.scrollEdgeAppearance = appearance
+        proxy.scrollEdgeAppearance = atRest
         proxy.compactAppearance = appearance
         // Do NOT pin `proxy.tintColor` to the accent — that would override SwiftUI's
         // reactive `.tint`. Leaving it unset lets the live `.tint(accent)` win.

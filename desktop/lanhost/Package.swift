@@ -8,7 +8,14 @@ let package = Package(
     platforms: [.macOS(.v14)],
     dependencies: [.package(name: "Devsync", path: "../../tallyx-ios/Vendor/devsync")],
     targets: [
+        .target(name: "LanHostRules", dependencies: [.product(name: "DevsyncHost", package: "Devsync")]),
         .executableTarget(name: "tallyx-lanhost", dependencies: [
+            "LanHostRules",
+            .product(name: "DevsyncCore", package: "Devsync"),
+            .product(name: "DevsyncHost", package: "Devsync"),
+        ]),
+        .testTarget(name: "LanHostRulesTests", dependencies: [
+            "LanHostRules",
             .product(name: "DevsyncCore", package: "Devsync"),
             .product(name: "DevsyncHost", package: "Devsync"),
         ]),

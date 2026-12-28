@@ -1,11 +1,6 @@
-import { toast } from 'sonner';
 import { desktopInvoke, isDesktop } from '@/lib/desktop/bridge';
 
 /** Whether reminders can be shown, from macOS in the app and from the browser elsewhere. */
-
-const TOAST = 'reminders-off';
-/** How long an unanswered permission question is waited for before saying reminders are off. */
-export const ANSWER_WAIT_MS = 10_000;
 
 export async function reminderPermission(): Promise<NotificationPermission> {
   if (isDesktop()) return desktopInvoke<NotificationPermission>('notify_status');
@@ -23,25 +18,60 @@ export function howToAllowReminders(): string {
     : 'Allow notifications for this site in your browser settings.';
 }
 
-/** Say that reminders will not show, and how to fix it. Asks for permission first if never answered. */
-export async function warnIfRemindersOff(): Promise<void> {
+export function reminderWarningTitle(state: NotificationPermission): string {
+  return state === 'denied'
+    ? 'Notifications are off, so reminders will not show'
+    : 'Reminders will not show until you allow notifications';
+}
+
+/**
+ * The warning on screen (components/sync/ProblemNotice draws it, at the bottom, clear of the
+ * controls). "default" here means the question was put and closed without an answer.
+ */
+let warning: Exclude<NotificationPermission, 'granted'> | null = null;
+const listeners = new Set<() => void>();
+export const reminderWarning = () => warning;
+export function subscribeReminderWarning(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+function show(next: typeof warning): void {
+  if (warning === next) return;
+  warning = next;
+  for (const l of listeners) l();
+}
+
+/** Not `tallyx-*`, so signing out does not bring the warning back. */
+const DISMISSED_KEY = 'txreminders-warning-dismissed';
+const QUIET_MS = 24 * 60 * 60 * 1000;
+
+export function dismissReminderWarning(): void {
+  try { localStorage.setItem(DISMISSED_KEY, String(Date.now())); } catch { /* shown again next start */ }
+  show(null);
+}
+
+function recentlyDismissed(): boolean {
+  try { return Date.now() - Number(localStorage.getItem(DISMISSED_KEY) ?? 0) < QUIET_MS; } catch { return false; }
+}
+
+/** Take the warning down once notifications have been allowed, or restate what is now true. */
+export async function recheckReminderWarning(): Promise<void> {
+  if (!warning) return;
+  const state = await reminderPermission();
+  show(state === 'granted' ? null : state);
+}
+
+/**
+ * Say that reminders will not show, and how to fix it. Asks for permission first if never answered,
+ * and says nothing while that question is still open. `atStart` (reminders that were already there
+ * when Tallyx opened) stays quiet for a day after the warning was closed.
+ */
+export async function warnIfRemindersOff(atStart = false): Promise<void> {
   let state = await reminderPermission();
   if (state === 'default') {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    await Promise.race([
-      requestReminderPermission().catch(() => {}),
-      new Promise<void>((r) => { timer = setTimeout(r, ANSWER_WAIT_MS); }),
-    ]);
-    clearTimeout(timer);
+    await requestReminderPermission().catch(() => {});
     state = await reminderPermission();
   }
-  if (state === 'granted') {
-    toast.dismiss(TOAST);
-    return;
-  }
-  toast.warning('Notifications are off, so reminders will not show', {
-    id: TOAST,
-    description: howToAllowReminders(),
-    duration: Infinity,
-  });
+  if (state === 'granted') show(null);
+  else if (!atStart || !recentlyDismissed()) show(state);
 }

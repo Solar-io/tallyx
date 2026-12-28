@@ -24,6 +24,8 @@ export interface TallyxConfig {
   modes?: StorageMode[];
   /** `builtIn`: the shared relay the app offers by itself, not one the file names. */
   relay?: { url: string; builtIn?: boolean };
+  /** The file itself turns the sync service off (never set for a file that could not be read). */
+  relayOff?: boolean;
   lan?: { enabled: boolean };
   gate: GateKind;
   server?: { url: string; auth: ServerAuth; supabase?: { url: string; anonKey: string } };
@@ -74,6 +76,7 @@ export function parseConfig(raw: unknown, o: { defaultRelay?: string } = {}): Ta
     const url = httpUrl(raw.relay.url);
     if (url) config.relay = { url };
   }
+  if (raw.relay === false) config.relayOff = true;
 
   if (isRecord(raw.lan) && typeof raw.lan.enabled === 'boolean') {
     config.lan = { enabled: raw.lan.enabled };
@@ -116,9 +119,19 @@ export function setLoadedConfig(config: TallyxConfig): void {
   loadedConfig = config;
 }
 
+/** `cloudSyncOff` of the config in force: no library here uses a sync service, stored or named by a code. */
+export function cloudOffHere(): boolean {
+  return cloudSyncOff(loadedConfig);
+}
+
 /** Is a Tallyx server configured? (The seam for the device backend's "no server -> device library" rule.) */
 export function isServerConfigured(config: TallyxConfig): boolean {
   return config.server !== undefined;
+}
+
+/** This copy was set up with no sync service: its file says so, or its allow-list leaves it out. */
+export function cloudSyncOff(config: TallyxConfig): boolean {
+  return config.relayOff === true || (config.modes !== undefined && !config.modes.includes('relay'));
 }
 
 /**

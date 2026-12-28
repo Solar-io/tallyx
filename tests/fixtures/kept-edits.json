@@ -189,6 +189,22 @@
        "0000000001400000-DEVICE_B"
       ]
      }
+    },
+    "spawned": {
+     "alive": [
+      false,
+      "0000000001f40000-DEVICE_A"
+     ],
+     "fields": {
+      "title": [
+       "Water",
+       "00006b49d2000000-DEVICE_B"
+      ],
+      "createdAt": [
+       "x",
+       "0000000000640000-DEVICE_S"
+      ]
+     }
     }
    },
    "categories": {

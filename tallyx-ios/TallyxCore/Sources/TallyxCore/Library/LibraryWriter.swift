@@ -56,6 +56,11 @@ public struct TaskDraft: Sendable {
     public var isImportant: Bool
     public var categoryId: String?
     public var tagIds: [String]
+    public var dueTime: String?
+    /// Saved by a device library only: quick add reads no repeat on a server account.
+    public var recurrence: RecurrencePattern?
+    /// Set for a subtask.
+    public var parentTaskId: String?
 
     public init(
         title: String,
@@ -67,7 +72,10 @@ public struct TaskDraft: Sendable {
         difficulty: Difficulty? = nil,
         isImportant: Bool = false,
         categoryId: String? = nil,
-        tagIds: [String] = []
+        tagIds: [String] = [],
+        dueTime: String? = nil,
+        recurrence: RecurrencePattern? = nil,
+        parentTaskId: String? = nil
     ) {
         self.title = title
         self.notes = notes
@@ -79,10 +87,13 @@ public struct TaskDraft: Sendable {
         self.isImportant = isImportant
         self.categoryId = categoryId
         self.tagIds = tagIds
+        self.dueTime = dueTime
+        self.recurrence = recurrence
+        self.parentTaskId = parentTaskId
     }
 }
 
-public struct TaskPatch: Sendable {
+public struct TaskPatch: Sendable, Equatable {
     public var title: String?
     public var notes: String??
     public var dueDate: Date??
@@ -95,6 +106,8 @@ public struct TaskPatch: Sendable {
     public var isCompleted: Bool?
     public var categoryId: String??
     public var tagIds: [String]?
+    /// `.some(nil)` switches the repeat off.
+    public var recurrence: RecurrencePattern??
     /// The title and notes an editor's new values were typed over (`keepChanges` fills them in).
     public private(set) var titleOver: String?
     public private(set) var notesOver: String?
@@ -111,7 +124,8 @@ public struct TaskPatch: Sendable {
         isImportant: Bool? = nil,
         isCompleted: Bool? = nil,
         categoryId: String?? = nil,
-        tagIds: [String]? = nil
+        tagIds: [String]? = nil,
+        recurrence: RecurrencePattern?? = nil
     ) {
         self.title = title
         self.notes = notes
@@ -125,6 +139,7 @@ public struct TaskPatch: Sendable {
         self.isCompleted = isCompleted
         self.categoryId = categoryId
         self.tagIds = tagIds
+        self.recurrence = recurrence
     }
 }
 
@@ -152,6 +167,7 @@ extension TaskPatch {
         if isImportant == opened.isImportant { isImportant = nil }
         if isCompleted == opened.isCompleted { isCompleted = nil }
         if categoryId == opened.categoryId { categoryId = nil }
+        if recurrence == opened.recurrence { recurrence = nil }
 
         // Tags are separate memberships: apply what was added and removed to what the task has now.
         let was = Set(opened.tagIds ?? []), want = Set(tagIds ?? [])

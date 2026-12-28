@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useStoreEvent } from '@/hooks/useStoreEvent';
 import { LeftSidebar } from './LeftSidebar';
@@ -46,9 +46,16 @@ export function ResponsiveLayout() {
   // the details are their own page, whatever is picked.)
   const detailsDocked = details !== 'hidden' && (editContext !== null || (details === 'always' && layoutMode === 'desktop'));
 
+  // Sidebar, list and details do not fit a tablet together (the list would be 200px), so the
+  // sidebar folds as the details open. It can still be opened again by hand.
+  const squeezed = isTablet && detailsDocked;
+  useEffect(() => {
+    if (squeezed) useUIStore.getState().setSidebarCollapsed(true);
+  }, [squeezed]);
+
   if (layoutMode === 'mobile') {
     return (
-      <div className="flex flex-col h-screen bg-background">
+      <div className="flex flex-col h-[calc(100vh-var(--notice-h,0px))] bg-background">
         <div className="flex-1 overflow-hidden">
           {/* The sidebar's text is light: it needs the sidebar's own ground, as beside the list. */}
           {mobileActivePanel === 'left' && (
@@ -76,14 +83,13 @@ export function ResponsiveLayout() {
     return (
       // The detail panel slides in from past the right edge: clip it, or it raises scrollbars that move the
       // window across a layout breakpoint and rebuild the panel again and again.
-      <div className="flex h-screen overflow-hidden bg-background">
+      <div className="flex h-[calc(100vh-var(--notice-h,0px))] overflow-hidden bg-background">
         <aside
           className={`${effectiveCollapsed ? 'w-[54px]' : 'w-[248px]'} flex-shrink-0 flex flex-col transition-[width] duration-200 ease-in-out`}
-          onMouseEnter={handleMouseEnter}
           onMouseLeave={handleMouseLeave}
         >
           <div className="flex-1 min-h-0 bg-sidebar sidebar-shadow overflow-hidden">
-            <LeftSidebar collapsed={effectiveCollapsed} />
+            <LeftSidebar collapsed={effectiveCollapsed} onHoverExpand={handleMouseEnter} />
           </div>
         </aside>
         <div className="relative flex-1 flex overflow-hidden">
@@ -103,14 +109,13 @@ export function ResponsiveLayout() {
 
   // Desktop layout - three panels
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div className="flex h-[calc(100vh-var(--notice-h,0px))] overflow-hidden bg-background">
       <aside
         className={`${effectiveCollapsed ? 'w-[54px]' : 'w-[248px]'} flex-shrink-0 flex flex-col transition-[width] duration-200 ease-in-out`}
-        onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
       >
         <div className="flex-1 min-h-0 bg-sidebar sidebar-shadow overflow-hidden">
-          <LeftSidebar collapsed={effectiveCollapsed} />
+          <LeftSidebar collapsed={effectiveCollapsed} onHoverExpand={handleMouseEnter} />
         </div>
       </aside>
       <main className="flex-1 min-w-0 bg-background">

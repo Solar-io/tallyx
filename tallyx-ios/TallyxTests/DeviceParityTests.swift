@@ -111,7 +111,7 @@ final class DeviceParityTests: XCTestCase {
         for c in cases {
             let before = SuccessorSource(id: "task_a", values: c["before"]!.objectValue!)
             let successor = SuccessorSource(id: "task_b", values: c["successor"]!.objectValue!)
-            XCTAssertEqual(isPristineSuccessor(before, successor, hasTagsOrAttachments: c["hasTags"]!.boolValue!, calendar: utc),
+            XCTAssertEqual(isPristineSuccessor(before, successor, tagsChangedOrAttached: c["hasTags"]!.boolValue!, calendar: utc),
                            c["expected"]!.boolValue!, c["name"]!.stringValue!)
         }
     }
@@ -165,6 +165,6 @@ final class DeviceParityTests: XCTestCase {
         XCTAssertEqual(Set(found), listed, "every vendored file is listed")
         XCTAssertTrue(listed.contains("Sources/DevsyncCore/Merge.swift"))
         let version = try String(contentsOf: dir.appendingPathComponent("VERSION"), encoding: .utf8)
-        XCTAssertTrue(version.hasPrefix("devsync 9f73a51ef4f75a8f73eb9f4b7adfad31f4cca456"))
+        XCTAssertTrue(version.hasPrefix("devsync f7c058258920ceaf3afa198217f4b4fdee6e6537"))
     }
 }

@@ -17,6 +17,8 @@ extension View {
     /// scroll/list background so Ink cards sit on the canvas).
     func inkListContainer() -> some View {
         self
+            // the + button stands over the bottom of the list: the last row scrolls clear of it
+            .contentMargins(.bottom, 56, for: .scrollContent)
             .scrollContentBackground(.hidden)
             .background(InkColor.canvas.ignoresSafeArea())
     }

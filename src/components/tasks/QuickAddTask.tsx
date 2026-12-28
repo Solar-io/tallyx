@@ -69,6 +69,9 @@ export function QuickAddTask({ inputRef: externalRef }: QuickAddTaskProps = {}) 
   // Phrases the user said are not dates, by clicking them in the preview.
   const [notDates, setNotDates] = useState<string[]>([]);
 
+  // Tags picked in the toolbar, plus those typed as #name.
+  const effectiveTagIds = [...new Set([...tagIds, ...(parsedData?.tagIds ?? [])])];
+
   // Effective values: local override wins; otherwise fall back to parsed value.
   // We intentionally do NOT sync parsed values into local state — doing so
   // strands the parsed metadata when the user backspaces away the token.
@@ -103,9 +106,9 @@ export function QuickAddTask({ inputRef: externalRef }: QuickAddTaskProps = {}) 
 
   // Parse title live whenever it or the category list changes
   useEffect(() => {
-    const parsed = parseQuickAdd(title, categoriesData?.flat || [], notDates);
+    const parsed = parseQuickAdd(title, categoriesData?.flat || [], notDates, tagsData?.tags);
     setParsedData(parsed);
-  }, [title, categoriesData?.flat, notDates]);
+  }, [title, categoriesData?.flat, tagsData?.tags, notDates]);
 
   const handleInputChange = (newValue: string) => {
     setTitle(newValue);
@@ -120,7 +123,7 @@ export function QuickAddTask({ inputRef: externalRef }: QuickAddTaskProps = {}) 
     // Parse the title being submitted, not the `parsedData` state: that is set by an effect after
     // the render, so an Enter right after typing (or pasting) would submit the previous parse,
     // which after a reset is the empty title.
-    const parsed = parseQuickAdd(title, categoriesData?.flat || [], notDates);
+    const parsed = parseQuickAdd(title, categoriesData?.flat || [], notDates, tagsData?.tags);
 
     // Use parsed values, but allow toolbar overrides to take precedence.
     const finalCategoryId = localCategoryOverride ?? parsed.categoryId ?? selectedCategoryId;
@@ -136,8 +139,11 @@ export function QuickAddTask({ inputRef: externalRef }: QuickAddTaskProps = {}) 
     // My Day view — and via toISOString (UTC), which off-by-one'd local evenings.
     const dueDateString = format(finalDueDate ?? startOfDay(new Date()), 'yyyy-MM-dd');
 
+    const finalTagIds = [...new Set([...tagIds, ...(parsed.tagIds ?? [])])];
+
     await createTask.mutateAsync({
-      title: parsed.title,  // Use cleaned title
+      // Text that is nothing but tokens stays as the name (as on the iPhone): a task needs one.
+      title: parsed.title || title.trim(),
       categoryId: finalCategoryId || undefined,
       dueDate: dueDateString,
       reminderAt: finalReminderAt?.toISOString() || undefined,
@@ -146,7 +152,7 @@ export function QuickAddTask({ inputRef: externalRef }: QuickAddTaskProps = {}) 
       recurrence: finalRecurrence || undefined,
       duration: finalDuration || undefined,
       difficulty: finalDifficulty || undefined,
-      tagIds: tagIds.length > 0 ? tagIds : undefined,
+      tagIds: finalTagIds.length > 0 ? finalTagIds : undefined,
       isImportant: currentView === 'important',
       priority: finalPriority || undefined,
     });
@@ -184,8 +190,7 @@ export function QuickAddTask({ inputRef: externalRef }: QuickAddTaskProps = {}) 
     !!priority ||
     tagIds.length > 0;
 
-  // Parser does not surface tags today; show manual overrides only.
-  const previewTags = selectedTags;
+  const previewTags = tagsData?.tags.filter(t => effectiveTagIds.includes(t.id)) || [];
 
   const previewCategory =
     selectedCategory ||
@@ -200,7 +205,7 @@ export function QuickAddTask({ inputRef: externalRef }: QuickAddTaskProps = {}) 
 
   const previewTitle = parsedData?.title?.trim() || '…';
   const showPreview =
-    (title.length > 0 && (parsedData?.title || hasMetadataOverride)) ||
+    (title.length > 0 && (parsedData?.title || parsedData?.tagIds || hasMetadataOverride)) ||
     hasMetadataOverride;
 
   return (
@@ -229,6 +234,8 @@ export function QuickAddTask({ inputRef: externalRef }: QuickAddTaskProps = {}) 
           <input
             ref={inputRef}
             type="text"
+            // Kept across a reload only once there is an account or library to keep it under.
+            data-draft-kept={draftOwner ? '' : undefined}
             value={title}
             onChange={(e) => handleInputChange(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -253,7 +260,7 @@ export function QuickAddTask({ inputRef: externalRef }: QuickAddTaskProps = {}) 
               }
             }}
             disabled={createTask.isPending}
-            placeholder="Add a task — try: write quarterly review #platform !high tomorrow"
+            placeholder="Add a task — try: write quarterly review !high tomorrow"
             className="qa-input flex-1"
             style={{
               flex: 1,

@@ -6,7 +6,7 @@ import { commit, getWriteContext, restThenPull } from '@/lib/localdb/writes';
 import type { Op } from '@/lib/localdb/outbox';
 
 /**
- * Undo for delete and archive. A delete takes a copy of exactly the rows it is about to remove,
+ * Undo for delete, archive and completing several tasks. A delete takes a copy of exactly the rows it is about to remove,
  * from the local copy; Undo writes them back with their own ids through the same write path as any
  * other change (device library, synced library or server outbox). The server takes them through the
  * insert-only JSON restore, so an Undo can never overwrite or duplicate a row.
@@ -151,6 +151,23 @@ export async function toBeArchived(ids: string[]): Promise<string[]> {
   if (!local) return ids;
   const already = new Set(local.tasks.filter((t) => t.isArchived).map((t) => t.id));
   return ids.filter((id) => !already.has(id));
+}
+
+/**
+ * What completing `ids` is about to change: `picked` of them are open, and `ids` is every open
+ * task it may complete (those, their subtasks, and a parent its last subtask finishes), so Undo
+ * leaves earlier completions alone. Parents come first: reopening a subtask reopens its parent by
+ * itself, and then a repeating parent would keep its next copy. Null: no local copy yet.
+ */
+export async function toBeCompleted(ids: string[]): Promise<{ picked: number; ids: string[] } | null> {
+  const local = await localRows();
+  if (!local) return null;
+  const picked = new Set(ids);
+  const parents = new Set(local.tasks.filter((t) => picked.has(t.id)).map((t) => t.parentTaskId));
+  const open = local.tasks.filter((t) => !t.isCompleted);
+  const touched = open.filter((t) => picked.has(t.id) || picked.has(t.parentTaskId as string) || parents.has(t.id));
+  touched.sort((a, b) => Number(!!a.parentTaskId) - Number(!!b.parentTaskId));
+  return { picked: open.filter((t) => picked.has(t.id)).length, ids: touched.map((t) => t.id) };
 }
 
 export async function unarchiveTasks(ids: string[]): Promise<void> {

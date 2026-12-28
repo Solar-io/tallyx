@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { logEvent } from '@/lib/log/appLog';
+import { useReportHold } from '@/lib/report/hold';
 import { watchSync } from '@/lib/log/watch';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -17,6 +18,7 @@ import { isSyncedLibrary } from '@/lib/devsync/store';
 import { getLoadedConfig } from '@/lib/config/tallyxConfig';
 import { startLocalReminders, type LocalReminders } from '@/lib/reminders/local';
 import { notifyLibraryChanged } from '@/lib/localdb/device/libraryEvents';
+import { takeBringMessage } from '@/lib/devsync/bringNote';
 import { resumePendingJoin } from '@/lib/devsync/resumeJoin';
 import { KEEP_OPEN } from '@/lib/devsync/joinStatus';
 import { listLibraries } from '@/lib/localdb/device/meta';
@@ -39,6 +41,7 @@ export function LocalSyncProvider() {
   const lastAccountId = useRef<string | null>(null);
   // Thrown while rendering, so the recovery screen (app/error.tsx) takes over instead of an endless loader.
   const [openFailure, setOpenFailure] = useState<unknown>(null);
+  const reportHeld = useReportHold();
   const unwatch = useRef<(() => void) | null>(null);
 
   // Runs before the sync effect below. A transient null (session loading or expired) keeps the
@@ -84,6 +87,10 @@ export function LocalSyncProvider() {
       engine.start();
       void backups.start();
       reminders = startLocalReminders(engine);
+      // What "Bring" added beside the tasks, said once in the library it went into.
+      void takeBringMessage(store.deviceDb).then((message) => {
+        if (message) toast.info(message, { duration: 20_000 });
+      }).catch((error: unknown) => logEvent('open-failed', { error }));
       // A join whose download was interrupted resumes from its committed cursor; the library in
       // use stays active until the download ends, then the app switches to the joined one.
       void resumePendingJoin(getLoadedConfig().relay?.url, { signal: joining.signal, onWaiting }).then((joined) => {
@@ -165,6 +172,7 @@ export function LocalSyncProvider() {
     };
   }, [accountId, mode, queryClient]);
 
-  if (openFailure) throw openFailure;
+  // The recovery screen replaces everything: not under a report being written.
+  if (openFailure && !reportHeld) throw openFailure;
   return null;
 }

@@ -23,3 +23,6 @@ DEVELOPMENT_TEAM = ABCDE12345
 // TALLYX_REPORT_PUBKEY = your-base64-x25519-public-key
 // TALLYX_REPORT_KEY_ID = 1
 // TALLYX_REPORT_HMAC = 64-hex-signing-key
+
+// Offer signing in to the server above on a new install.
+// TALLYX_SERVER_SIGN_IN = YES

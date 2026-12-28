@@ -3,8 +3,9 @@ import { desktopInvoke, isDesktop } from '@/lib/desktop/bridge';
 import { logEvent } from '@/lib/log/appLog';
 import { problemText } from '@/lib/problemText';
 import { desktopBackupDir, type DesktopDir } from './desktopDir';
-import { listBackupNames, readBackupText, runBackup, type DirLike } from './folder';
-import { buildBackup, backupFileName, hasUserData, parseBackupFileName, type BackupRows } from './snapshot';
+import { listBackupNames, readBackupText, runBackup, writeText, type DirLike } from './folder';
+import { isOverdue, loadHealth, saveHealth, type BackupHealth } from './health';
+import { LIVE_NAME, buildBackup, backupFileName, hasUserData, parseBackupFileName, type BackupRows } from './snapshot';
 
 /**
  * Desktop backup folder for the local copy (OFFLINE_FIRST_WEB_PLAN 3.7), modelled on noet's
@@ -20,6 +21,10 @@ import { buildBackup, backupFileName, hasUserData, parseBackupFileName, type Bac
  *
  * No mode writes a snapshot until there is something of the user's (snapshot.hasUserData).
  * A snapshot is written DEBOUNCE_MS after the local copy changes, once at start and hourly.
+ *
+ * `state.overdue` (no successful backup for a day, ./health) is only ever judged at the end of a
+ * run, so an app that was closed or asleep tries its backup before anything warns, and an idle
+ * one keeps confirming that the folder is current.
  */
 
 export const HANDLE_DB = 'txbackup-folder'; // deliberately not `tallyx-*`: sign-out wipes those
@@ -65,6 +70,8 @@ export interface BackupState {
   /** Time of the newest dated snapshot in the folder. */
   lastBackupAt?: number;
   lastError?: string;
+  /** Set when there are tasks to back up and no backup has succeeded for over a day. */
+  overdue?: { lastOkAt?: number };
 }
 
 type PickerWindow = Window & {
@@ -119,6 +126,7 @@ export class BackupManager {
   private again = false;
   private reconnecting: Promise<boolean> | null = null;
   private disarmGesture: (() => void) | null = null;
+  private health: BackupHealth | null = null;
 
   constructor(private readonly store: LocalStore) {}
 
@@ -137,6 +145,9 @@ export class BackupManager {
     this.stopped = false;
     await this.init();
     if (this.stopped) return;
+    // A library backed up before this record existed: its newest snapshot is the last good one.
+    if (!this.readHealth() && this.state.lastBackupAt) this.writeHealth({ okAt: this.state.lastBackupAt });
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onVisible);
     this.hourly = setInterval(() => { void this.run(); }, HOURLY_MS);
     void this.run();
   }
@@ -147,7 +158,44 @@ export class BackupManager {
     if (this.hourly) clearInterval(this.hourly);
     this.timer = this.hourly = null;
     this.disarmGesture?.();
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onVisible);
     this.listeners.clear();
+  }
+
+  /** Coming back to the window: don't wait for the hourly run. */
+  private readonly onVisible = () => {
+    if (document.visibilityState === 'visible') void this.run();
+  };
+
+  private readHealth(): BackupHealth | null {
+    return loadHealth(this.store.accountId) ?? this.health;
+  }
+
+  private writeHealth(health: BackupHealth): void {
+    this.health = health;
+    saveHealth(this.store.accountId, health);
+  }
+
+  /** Record how a run ended for a library that has something to back up, and judge the day limit. */
+  private judge(ok: boolean): void {
+    const now = Date.now();
+    const before = this.readHealth() ?? {};
+    const health: BackupHealth = ok ? { okAt: now } : { ...before, since: before.since ?? now };
+    this.writeHealth(health);
+    this.set({ overdue: isOverdue(health, now) ? { lastOkAt: health.okAt } : undefined });
+  }
+
+  /**
+   * An unchanged library writes nothing, so a second folder that stopped taking copies would go
+   * unnoticed. Write the live file again, which goes to both places (desktop app).
+   */
+  private async confirmSecondCopy(): Promise<void> {
+    const dir = this.root as DesktopDir;
+    const live = await readBackupText(dir, LIVE_NAME);
+    if (live === null) return;
+    await writeText(dir, LIVE_NAME, live);
+    if (dir.warning) logEvent('backup-failed');
+    this.set({ lastError: dir.warning });
   }
 
   /** Debounced: call after every local change. */
@@ -287,24 +335,39 @@ export class BackupManager {
   /** Write a snapshot now (unless nothing changed). Resolves true when the folder is up to date. */
   async run(manual = false): Promise<boolean> {
     if (this.state.running) { this.again = true; return true; }
-    if (!this.root) return false; // paused or not set up: the status line says why
     this.set({ running: true });
+    let toBackUp = false;
     try {
       const rows = await this.rows();
       if (!rows) return false; // local copy not complete yet
-      if (!hasUserData(rows)) return true; // never overwrite a real backup with nothing
+      if (!hasUserData(rows)) {
+        // Nothing to lose, so nothing is overdue. Never overwrite a real backup with nothing.
+        this.writeHealth({});
+        this.set({ overdue: undefined });
+        return !!this.root;
+      }
+      toBackUp = true;
+      if (!this.root) { // paused or not set up: the status line says why
+        this.judge(false);
+        return false;
+      }
       const result = await runBackup(this.root, rows, new Date());
       if (result.wrote || manual) await this.refreshLast();
-      if (this.state.mode !== 'desktop') this.set({ lastError: undefined });
-      else if (result.wrote) {
-        const warning = (this.root as DesktopDir).warning;
+      if (!result.wrote && this.state.secondFolder) await this.confirmSecondCopy();
+      else {
+        // Only the desktop app's folder has a warning: the copy to the second folder failed.
+        const warning = result.wrote ? (this.root as DesktopDir).warning : undefined;
         if (warning) logEvent('backup-failed');
         this.set({ lastError: warning });
       }
+      this.judge(!this.state.lastError);
       return true;
     } catch (e) {
       logEvent('backup-failed', { error: e });
-      this.set({ lastError: problemText(e, 'Reconnect or choose the backup folder again.') });
+      if (this.root) this.set({ lastError: problemText(e, 'Reconnect or choose the backup folder again.') });
+      // If the tasks could not even be read, go by what an earlier run found to be at stake.
+      const known = this.readHealth();
+      if (toBackUp || (known && (known.okAt ?? known.since) !== undefined)) this.judge(false);
       return false;
     } finally {
       this.set({ running: false });

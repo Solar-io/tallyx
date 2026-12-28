@@ -10,7 +10,7 @@ import TallyxCore
 // mode on its existing store; a fresh install opens a device library. See LibraryRegistry.
 @MainActor
 let librarySession = LibrarySession(
-    registry: LibraryRegistry(defaultRelayURL: SharedRelay.resolve(configuredRelayURL())),
+    registry: launchRegistry(),
     server: ServerHooks(
         push: { await SyncManager.shared.pushPendingChanges() },
         fullSync: { await SyncManager.shared.performFullSync() }
@@ -25,6 +25,15 @@ let librarySession = LibrarySession(
         }
     }
 )
+
+@MainActor
+private func launchRegistry() -> LibraryRegistry {
+    let registry = LibraryRegistry(defaultRelayURL: SharedRelay.resolve(configuredRelayURL()))
+    #if DEBUG
+    SimHarness.damageStoreIfRequested(registry)
+    #endif
+    return registry
+}
 
 /// Info.plist `TallyxRelayURL`; a DEBUG build also takes the launch argument `-TallyxRelayURL` (simulator tests
 /// point it at a relay on this machine).
@@ -47,6 +56,9 @@ struct TallyxApp: App {
     init() {
         // Apply the Ink UIKit appearance proxies (nav/tab bars, refresh, tint).
         InkAppearance.configure()
+        AppLog.shared.log(.appStarted)
+        // A tap on a reminder that starts the app is delivered only to a delegate set this early.
+        _ = NotificationManager.shared
     }
 
     private var colorScheme: ColorScheme? {
@@ -59,8 +71,16 @@ struct TallyxApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .deviceSyncLifecycle()
+            Group {
+                // Nothing else may run over a store that did not open: no lists, no reminders, no sync.
+                if session.openFailed {
+                    RecoveryScreen()
+                } else {
+                    ContentView()
+                        .deviceSyncLifecycle()
+                        .backupWatch()
+                }
+            }
                 // A problem report written offline goes out at the next launch.
                 .task {
                     if let settings = ReportSettings.current() { await ProblemReporter(settings: settings).flush() }

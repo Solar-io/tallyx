@@ -19,6 +19,16 @@ final class SimHarness {
     private var done = 0
     private var running = false
 
+    /// `-TallyxSimDamageStore YES`: overwrite the open library's store file before it is opened, for the
+    /// recovery screen test.
+    static func damageStoreIfRequested(_ registry: LibraryRegistry) {
+        guard UserDefaults.standard.bool(forKey: "TallyxSimDamageStore"),
+              case .device(let id) = registry.recordedMode else { return }
+        let store = registry.deviceStoreURL(libraryId: id)
+        for suffix in ["-wal", "-shm"] { try? FileManager.default.removeItem(atPath: store.path + suffix) }
+        try? Data(String(repeating: "not a database ", count: 500).utf8).write(to: store)
+    }
+
     /// DEBUG launch argument `-TallyxSimOpen settings` or `-TallyxSimOpen sync`: where Browse › Settings opens.
     static var launchOpen: String? {
         let args = ProcessInfo.processInfo.arguments
@@ -77,6 +87,12 @@ final class SimHarness {
         case "createTask":
             var d = TaskDraft(title: o["title"] as? String ?? "untitled")
             if let s = o["reminderInSeconds"] as? Double { d.reminderAt = Date().addingTimeInterval(s) }
+            if let n = o["list"] as? String { d.categoryId = try await w.createCategory(CategoryDraft(name: n)) }
+            for n in o["tags"] as? [String] ?? [] { d.tagIds.append(try await w.createTag(TagDraft(name: n))) }
+            if let n = o["dueInDays"] as? Int { d.dueDate = Calendar.current.date(byAdding: .day, value: n, to: Date()) }
+            d.dueTime = o["dueTime"] as? String
+            if let p = o["priority"] as? String { d.priority = Priority(rawValue: p) ?? .none }
+            if let p = o["parent"] as? String { d.parentTaskId = find(p)?.id }
             _ = try await w.createTask(d)
         case "setTitle":
             if let t = find(o["from"] as? String ?? "") { try await w.updateTask(id: t.id, TaskPatch(title: o["to"] as? String)) }

@@ -251,6 +251,28 @@ public actor Engine {
         return out
     }
 
+    /// Merge changes the host stamped itself, and queue the ones that alter the state, in one commit. For records
+    /// derived from the state (kept copies): a stamp that depends only on the data is the same on every device,
+    /// and a low one loses to any real edit or delete. The clock is neither read nor advanced. A malformed change
+    /// is refused and nothing is written. Returns the changes that altered the state.
+    @discardableResult
+    public func merge(stamped changes: [Change]) async throws -> [Change] {
+        var out: [Change] = []
+        try await tx(.local) { q, ctx in
+            for ch in changes {
+                guard validateChange(ch.json) != nil else { throw DevsyncError("invalid change") }
+                let before = q.state.colls[ch.coll]?[ch.id]
+                mergeChange(&q.state, ch, schema: self.schema)
+                if q.state.colls[ch.coll]?[ch.id] == before { continue }
+                q.outboxChanges.append(ch)
+                ctx.touch(ch.coll, ch.id)
+                out.append(ch)
+            }
+        }
+        if !out.isEmpty { notifyLocalWrite() }
+        return out
+    }
+
     /// Arm the sync debounce after a local write made outside `write()`, in the host's own transaction (spec 9.1).
     /// Does nothing when the engine is stopped; marks a running cycle for another pass.
     public func notifyLocalWrite() {

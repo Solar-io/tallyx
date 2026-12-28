@@ -4,6 +4,7 @@ import { getActiveEngine, setActiveEngine } from './engine';
 import { DEVICE_DB_PREFIX, META_DB_NAME } from './device/db';
 import { forgetRememberedAccount } from '@/lib/offline/shell';
 import { dropAllNewTaskDrafts, dropNoteDraft, noteDraftIds } from '@/lib/noteDrafts';
+import { forgetHealth } from '@/lib/backup/health';
 import { clearOpfsBackups, getActiveBackupManager, setActiveBackupManager } from '@/lib/backup/manager';
 
 /**
@@ -122,6 +123,8 @@ async function wipeLocalData(queryClient: QueryClient): Promise<void> {
     // best effort; the cache is still cleared below
   }
   await clearOpfsBackups([...accountIds]);
+  // the copies it speaks of are gone
+  for (const id of accountIds) forgetHealth(id);
   for (const id of noteDraftIds()) dropNoteDraft(id);
   for (const id of noteDraftIds('title')) dropNoteDraft(id, undefined, 'title');
   dropAllNewTaskDrafts();

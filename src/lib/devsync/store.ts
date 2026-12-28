@@ -2,6 +2,7 @@ import {
   FORK_COUNTER_SEED, b64urlDecode, b64urlEncode, type Delta, type Persisted, type RecordState, type Retiring, type Store,
   type TransportState,
 } from './core';
+import { cloudOffHere } from '@/lib/config/tallyxConfig';
 import type { TallyxDeviceDb } from '@/lib/localdb/device/db';
 import { keepBoth } from './keepBoth';
 import { keepEdits } from './keptEdits';
@@ -109,10 +110,13 @@ export async function readRelayUrl(db: TallyxDeviceDb): Promise<string | undefin
   return typeof v === 'string' ? v : undefined;
 }
 
-/** The relay this library really uses: its recorded one, none, or (nothing recorded) the app's. */
+/**
+ * The relay this library really uses: its recorded one, none, or (nothing recorded) the app's. None in a
+ * copy with cloud sync off; the record is left alone, for a copy that turns it on again.
+ */
 export async function effectiveRelay(db: TallyxDeviceDb, appRelay: string | undefined): Promise<string | undefined> {
   const v = (await db.ds.get('relayUrl'))?.value;
-  if (v === null) return undefined;
+  if (v === null || cloudOffHere()) return undefined;
   return typeof v === 'string' ? v : appRelay;
 }
 
@@ -164,6 +168,8 @@ export interface LanHostRecord {
   name: string;
   /** The port used before was taken, so paired devices need the code again. */
   moved?: boolean;
+  /** Web pages allowed to sync with this host (browser origins). None unless the person adds one. */
+  origins?: string[];
 }
 
 export async function readLanHost(db: TallyxDeviceDb): Promise<LanHostRecord | undefined> {

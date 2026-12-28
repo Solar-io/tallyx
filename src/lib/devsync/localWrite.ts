@@ -1,11 +1,12 @@
 import type { Table } from 'dexie';
 import {
-  applyLocalWrite, canonicalJson, isVisible, reviveState, hlcPhysical,
+  applyLocalWrite, buildChange, canonicalJson, isVisible, mergeChange, reviveState, hlcPhysical,
   type Op, type RecordState,
 } from './core';
 import type { TallyxDeviceDb } from '@/lib/localdb/device/db';
+import { AS_OF } from './asOf';
 import { versionFields } from './keepBoth';
-import { SEEN, isDeletable, seenBy } from './keptEdits';
+import { SEEN, generatedStamp, isDeletable, isGenerated, seenBy } from './keptEdits';
 import { withLock, txLockName } from './locks';
 import { materializeKeys, recordKey, type Key } from './materialize';
 import {
@@ -68,20 +69,29 @@ export interface CommitSyncedOptions {
   now?: () => number;
 }
 
+/** Task ids `body` wrote by itself rather than for the person: see `keptEdits.ts`, generated time. */
+export interface Derived {
+  /** The next copy of a repeating task and its subtasks. */
+  made: Set<string>;
+  /** Those that un-completing took back. */
+  retracted: Set<string>;
+}
+
 /**
  * Run `body` (which applies ops to the Dexie rows) and stamp what it changed, atomically, under the
  * library's transaction lock. A library without `ds.state` is a plain device library: the body just runs.
  * Resolves with the records the commit changed.
  */
-export function commitSynced(db: TallyxDeviceDb, body: () => Promise<void>, o: CommitSyncedOptions = {}): Promise<Key[]> {
+export function commitSynced(db: TallyxDeviceDb, body: (derived: Derived) => Promise<void>, o: CommitSyncedOptions = {}): Promise<Key[]> {
   return withLock(txLockName(db.libraryId), () =>
     db.transaction('rw', syncTables(db), async (tx) => {
       const stateRow = await readStateRow(db);
-      if (!stateRow) { await body(); return []; }
+      const derived: Derived = { made: new Set(), retracted: new Set() };
+      if (!stateRow) { await body(derived); return []; }
 
       const touched = new Map<string, Key>();
       const release = captureWrites(db, tx, touched);
-      try { await body(); } finally { release(); }
+      try { await body(derived); } finally { release(); }
       if (touched.size === 0) return [];
 
       const keys = [...touched.values()].sort((a, b) => (a[0] + '\u0000' + a[1]).localeCompare(b[0] + '\u0000' + b[1]));
@@ -122,11 +132,31 @@ export function commitSynced(db: TallyxDeviceDb, body: () => Promise<void>, o: C
       keys.forEach(([coll, id], i) => {
         const row = rows[i];
         const live = isVisible(reader.rec(coll, id));
-        if (row && !live) structural.push({ type: 'create', coll, id, fields: rowToRegisters(coll, row) });
+        if (row && !live) {
+          const asOf = coll === TASKS && typeof row.updatedAt === 'string' ? { [AS_OF]: row.updatedAt } : {};
+          structural.push({ type: 'create', coll, id, fields: { ...rowToRegisters(coll, row), ...asOf } });
+        }
         else if (!row && live) structural.push({ type: 'delete', coll, id });
         else if (row && live) edits.push({ coll, id, row });
       });
-      const changes = applyLocalWrite(p, SCHEMA, structural, wall);
+      // A spawn or its retraction is stamped in generated time, unless a person has since acted on
+      // whether the record exists: then this is a deliberate change of that, with a real stamp.
+      const inGeneratedTime = (o: Op): boolean => {
+        if (o.coll !== TASKS) return false;
+        const alive = reader.rec(o.coll, o.id)?.alive;
+        if (o.type === 'create') return derived.made.has(o.id) && (!alive || isGenerated(alive[1]));
+        return derived.retracted.has(o.id) && !!alive && isGenerated(alive[1]);
+      };
+      const generated = structural.filter(inGeneratedTime).map((o) => {
+        const h = generatedStamp(wall, p.device, reader.rec(o.coll, o.id)?.alive?.[1]);
+        return buildChange(p.state, SCHEMA, p.device, h, o, p.vvSelf);
+      });
+      const changes = applyLocalWrite(p, SCHEMA, structural.filter((o) => !inGeneratedTime(o)), wall);
+      for (const c of generated) {
+        mergeChange(p.state, c, SCHEMA);
+        p.outbox.changes.push(c);
+        changes.push(c);
+      }
 
       // 2. edits: only the registers whose value differs from what the state already says, after this
       //    commit's creates and deletes. A cascade that only normalises (a category delete clearing a
@@ -136,7 +166,16 @@ export function commitSynced(db: TallyxDeviceDb, body: () => Promise<void>, o: C
       const deleted = structural.filter((o) => o.type === 'delete' && isDeletable(o.coll));
       if (deleted.length) {
         const seen = seenBy(deleted.map((o) => reader.rec(o.coll, o.id)));
-        for (const o of deleted) editOps.push({ type: 'edit', coll: o.coll, id: o.id, fields: { [SEEN]: seen } });
+        for (const o of deleted) {
+          const edit: Op = { type: 'edit', coll: o.coll, id: o.id, fields: { [SEEN]: seen } };
+          const gone = generated.find((c) => c.coll === o.coll && c.id === o.id)?.alive?.[1];
+          if (!gone) { editOps.push(edit); continue; }
+          // Taken back in generated time, so its note is too: a person's delete keeps its own.
+          const c = buildChange(p.state, SCHEMA, p.device, generatedStamp(wall, p.device, gone), edit, p.vvSelf);
+          mergeChange(p.state, c, SCHEMA);
+          p.outbox.changes.push(c);
+          changes.push(c);
+        }
       }
       for (const { coll, id, row } of edits) {
         const rec = reader.rec(coll, id);

@@ -143,6 +143,7 @@ function TitleEditor({
       </button>
       <input
         className="dp-title"
+        data-draft-kept="" // a reload keeps what is typed here (lib/noteDrafts)
         // macOS would capitalise a lower-case title after it was saved.
         autoCapitalize="off"
         autoCorrect="off"
@@ -208,6 +209,7 @@ function NotesEditor({
       <textarea
         ref={textareaRef}
         className="dp-notes-textarea"
+        data-draft-kept=""
         value={text}
         onChange={(e) => {
           setText(e.target.value);

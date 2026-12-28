@@ -20,12 +20,34 @@ public final class LibrarySession: ObservableObject {
     /// Something to tell the person after a join opened another library. That switch rebuilds every screen, so
     /// the screen that started the join cannot show it; the app root does.
     @Published public var notice: String?
+    /// The store of the open library could not be opened: the app shows the recovery screen, and the container
+    /// held here is an empty one in memory that nothing may be written to.
+    @Published public private(set) var openFailed = false
     private var joinTask: Task<JoinOutcome, Error>?
     private var joiningRuntime: DeviceLibraryRuntime?
     /// Tests shorten the wait between two looks at the relay.
     public var joinPollNanos: UInt64 = 2_000_000_000
 
+    /// Make a change the person asked for; if it fails, say what failed and what to do about it.
+    @discardableResult
+    public func attempt(_ what: String, file: String = #fileID, line: UInt = #line,
+                        _ change: () async throws -> Void) async -> Bool {
+        do {
+            try await change()
+            return true
+        } catch {
+            log.log(.saveFailed, error: error, file: file, line: line)
+            notice = Self.failure(what, error)
+            return false
+        }
+    }
+
+    public nonisolated static func failure(_ what: String, _ error: Error) -> String {
+        "Could not \(what). \(error.localizedDescription) Try again. If it keeps happening, close and reopen Tallyx, or use Settings, Report a problem."
+    }
+
     public let registry: LibraryRegistry
+    private let log: AppLog
     private let server: ServerHooks
     private let onActivate: (LibraryMode, ModelContext) -> Void
     private let reminders: (@MainActor () -> ReminderScheduling?)?
@@ -38,12 +60,14 @@ public final class LibrarySession: ObservableObject {
         registry: LibraryRegistry,
         server: ServerHooks,
         reminders: (@MainActor () -> ReminderScheduling?)? = nil,
+        log: AppLog = .shared,
         onActivate: @escaping (LibraryMode, ModelContext) -> Void
     ) {
         self.registry = registry
         self.server = server
         self.onActivate = onActivate
         self.reminders = reminders
+        self.log = log
         let mode = registry.resolveMode()
         do {
             let container = try registry.makeContainer(for: mode)
@@ -54,8 +78,144 @@ public final class LibrarySession: ObservableObject {
             self.runtime = built.runtime
             onActivate(mode, container.mainContext)
         } catch {
-            fatalError("Could not create ModelContainer: \(error)")
+            log.log(.openFailed, error: error)
+            let empty = Self.emptyContainer()
+            self.mode = mode
+            self.container = empty
+            self.writer = registry.makeWriter(for: mode, context: empty.mainContext, server: server)
+            self.runtime = nil
+            self.openFailed = true
         }
+    }
+
+    /// Stands in while the real store cannot be opened. If even this fails there is no app to run.
+    private static func emptyContainer() -> ModelContainer {
+        try! ModelContainer(for: LibraryRegistry.deviceSchema,
+                            configurations: [ModelConfiguration(schema: LibraryRegistry.deviceSchema, isStoredInMemoryOnly: true)])
+    }
+
+    private func activate(_ newMode: LibraryMode, _ container: ModelContainer) {
+        registry.setMode(newMode)
+        let old = runtime
+        let built = Self.build(registry, newMode, container, server, reminders)
+        self.container = container
+        self.writer = built.writer
+        self.runtime = built.runtime
+        self.mode = newMode
+        self.openFailed = false
+        if let old { Task { await old.shutDown() } }
+        onActivate(newMode, container.mainContext)
+    }
+
+    // MARK: Recovery
+
+    /// "Try again" on the recovery screen. True when the store opened.
+    @discardableResult
+    public func retryOpen() -> Bool {
+        do {
+            activate(mode, try registry.makeContainer(for: mode))
+            return true
+        } catch {
+            log.log(.openFailed, error: error)
+            return false
+        }
+    }
+
+    /// A way out when the store here is damaged or in a bad state. Nothing is deleted:
+    ///  - a device library that opens is kept, renamed and marked set aside, and can be switched back to;
+    ///  - a store that cannot be opened is moved, whole, to `registry.setAsideDirectory`;
+    ///  - a server account's local copy is moved there too, and downloaded again.
+    public func startClean(now: Date = Date()) async throws {
+        log.log(.startClean)
+        await cancelJoin()
+        let old = mode
+        switch old {
+        case .device(let id):
+            // the new store first: if it cannot be made (no space), nothing has moved
+            let fresh = registry.createDeviceLibrary(name: LibraryRegistry.defaultLibraryName)
+            let container: ModelContainer
+            do {
+                container = try registry.makeContainer(for: .device(libraryId: fresh.id))
+                if openFailed {
+                    try registry.moveStoreAside(for: old, now: now)
+                } else {
+                    registry.setAside(id: id, name: registry.setAsideName(now))
+                }
+            } catch {
+                registry.removeDeviceLibrary(id: fresh.id)
+                throw error
+            }
+            activate(.device(libraryId: fresh.id), container)
+        case .server:
+            try replaceServerStore(now: now)
+        }
+    }
+
+    /// Set the server account's copy aside and open an empty one, or the set-aside copy `restoring`.
+    /// `recording` notes whose the copy moved away is (`.some(nil)`: unknown). `discarding` is only for a store
+    /// counted as holding no row at all.
+    private func replaceServerStore(now: Date, recording owner: String?? = nil, restoring: URL? = nil, discarding: Bool = false) throws {
+        let old = mode
+        // let go of the old file before it moves
+        let empty = Self.emptyContainer()
+        self.container = empty
+        self.writer = registry.makeWriter(for: old, context: empty.mainContext, server: server)
+        onActivate(old, empty.mainContext)
+        openFailed = true
+        let moved = try registry.moveStoreAside(for: old, now: now)
+        if discarding { try FileManager.default.removeItem(at: moved) }
+        else if let owner { registry.recordSetAside(moved, owner: owner) }
+        if let restoring { try registry.restoreServerStore(from: restoring) }
+        activate(old, try registry.makeContainer(for: old))
+    }
+
+    /// A store that cannot be counted is taken to hold something.
+    private var holdsRows: Bool {
+        let context = container.mainContext
+        do {
+            return try context.fetchCount(FetchDescriptor<TaskEntity>()) + context.fetchCount(FetchDescriptor<CategoryEntity>())
+                + context.fetchCount(FetchDescriptor<TagEntity>()) > 0
+        } catch {
+            return true
+        }
+    }
+
+    /// Before a signed-in account reads or sends anything. Rows are kept only for the account known to have
+    /// written them; anything else, an unknown owner included, is set aside (never deleted), so unsent
+    /// changes never reach the wrong account. An account gets its own set-aside copy back here.
+    /// True when another store is now open.
+    @discardableResult
+    public func adoptServerAccount(_ userId: String, now: Date = Date()) throws -> Bool {
+        guard mode == .server, !openFailed else { return false }
+        let owner = registry.serverStoreOwner
+        guard owner != userId else { return false }
+        let holds = holdsRows
+        let own = registry.setAsideCopy(of: userId)
+        let swap = holds || own != nil
+        if swap { try replaceServerStore(now: now, recording: .some(owner), restoring: own, discarding: !holds) }
+        registry.serverStoreOwner = userId
+        if holds {
+            notice = owner == nil
+                ? "Tasks already on this iPhone were set aside, because Tallyx cannot tell which account they came from. Nothing was deleted: see Settings, Start clean."
+                : "Another account\u{2019}s tasks were set aside on this iPhone. They come back when that account signs in."
+        }
+        return swap
+    }
+
+    /// The person says a copy of unknown origin is theirs: open it for the account signed in now, whose own
+    /// copy is set aside in its place. The caller has sent that one\u{2019}s changes first.
+    public func useUnconfirmedCopy(_ folder: URL, now: Date = Date()) throws {
+        guard mode == .server, registry.unconfirmedServerCopies.contains(folder), let owner = registry.serverStoreOwner else { return }
+        try replaceServerStore(now: now, recording: .some(owner), restoring: folder)
+    }
+
+    /// Restore from the recovery screen: the damaged files are set aside, then the backup goes into a new library.
+    /// A file that is not a backup changes nothing.
+    public func restoreAfterDamage(_ backup: Data) async throws -> DeviceRestore.Summary {
+        _ = try DeviceRestore.plan(backup, into: State())
+        try await startClean()
+        guard let writer = writer as? DeviceWriter else { throw LibrarySyncError.notAllowed("Restoring needs a library on this iPhone.") }
+        return try await writer.restore(backup: backup)
     }
 
     private static func build(
@@ -74,20 +234,13 @@ public final class LibrarySession: ObservableObject {
     public func switchTo(_ newMode: LibraryMode) throws {
         guard newMode != mode else { return }
         let container = try registry.makeContainer(for: newMode)
-        registry.setMode(newMode)
-        let old = runtime
-        let built = Self.build(registry, newMode, container, server, reminders)
-        self.container = container
-        self.writer = built.writer
-        self.runtime = built.runtime
-        self.mode = newMode
-        if let old { Task { await old.shutDown() } }
-        onActivate(newMode, container.mainContext)
+        if case .device(let id) = newMode { registry.bringBack(id: id) }
+        activate(newMode, container)
     }
 
     /// Opens the first device library, creating "My tasks" if there is none.
     public func switchToDevice() throws {
-        let info = registry.deviceLibraries.first { $0.id != registry.pendingJoin?.libraryId }
+        let info = registry.deviceLibraries.first { $0.id != registry.pendingJoin?.libraryId && $0.setAside != true }
             ?? registry.createDeviceLibrary(name: LibraryRegistry.defaultLibraryName)
         try switchTo(.device(libraryId: info.id))
     }
@@ -120,7 +273,7 @@ public final class LibrarySession: ObservableObject {
         if let l = payload.lan { named.lanPeer = try SyncAddress.lan(l) }
 
         // The same key as a library on this iPhone.
-        for lib in registry.deviceLibraries where lib.id != registry.pendingJoin?.libraryId && registry.keyStore.key(for: lib.id) == payload.key {
+        for lib in registry.deviceLibraries where lib.id != registry.pendingJoin?.libraryId && lib.setAside != true && registry.keyStore.key(for: lib.id) == payload.key {
             if lib.id == openId {
                 try await open.adopt(payload)
                 return .updated(libraryId: lib.id)
@@ -230,13 +383,14 @@ public final class LibrarySession: ObservableObject {
     private func finish(_ p: PendingJoin, firstPullTimeout: TimeInterval) async throws -> JoinOutcome {
         let container = try registry.makeContainer(for: .device(libraryId: p.libraryId))
         let rt = registry.makeRuntime(libraryId: p.libraryId, context: container.mainContext, reminders: nil)
+        var broughtNote: String?
         rt.deviceName = runtime?.deviceName ?? rt.deviceName
         joiningRuntime = rt
         joining = JoinProgress(libraryId: p.libraryId)
         do {
             try await download(rt, container, firstPullTimeout: firstPullTimeout)
             try Task.checkCancellation()
-            if let from = registry.pendingJoin?.bringFrom, registry.deviceLibraries.contains(where: { $0.id == from }) { try await bringTasks(from: from, into: rt) }
+            if let from = registry.pendingJoin?.bringFrom, registry.deviceLibraries.contains(where: { $0.id == from }) { broughtNote = try await bringTasks(from: from, into: rt) }
             try Task.checkCancellation()
             await rt.shutDown()
         } catch {
@@ -244,6 +398,7 @@ public final class LibrarySession: ObservableObject {
             joiningRuntime = nil
             // a cancelled wait keeps what has arrived; `cancelJoin` removes it
             if !Task.isCancelled {
+                log.log(.joinFailed, error: error)
                 registry.pendingJoin = nil
                 registry.removeDeviceLibrary(id: p.libraryId)
                 joining = nil
@@ -254,6 +409,7 @@ public final class LibrarySession: ObservableObject {
         registry.pendingJoin = nil
         joining = nil
         try switchTo(.device(libraryId: p.libraryId))
+        if let broughtNote { notice = broughtNote }
         return .created(libraryId: p.libraryId)
     }
 
@@ -293,20 +449,16 @@ public final class LibrarySession: ObservableObject {
         .joinFailed(rt.lastError ?? "Could not reach the other device. Check that you are on the same Wi-Fi, or that the relay address is right.")
     }
 
-    /// Insert-only: the visible tasks, categories and tags of `from` that the joined library has never had. The old
-    /// library is left as it is.
-    private func bringTasks(from: String, into rt: DeviceLibraryRuntime) async throws {
+    /// Put the tasks, categories and tags of `from` into the joined library (`BringMerge`). The old library is
+    /// left as it is.
+    /// Returns what to tell the person about it, if anything.
+    private func bringTasks(from: String, into rt: DeviceLibraryRuntime) async throws -> String? {
         let container = try registry.makeContainer(for: .device(libraryId: from))
-        guard let source = try await SwiftDataDevsyncStore(context: container.mainContext).load()?.state else { return }
+        guard let source = try await SwiftDataDevsyncStore(context: container.mainContext).load()?.state else { return nil }
         let target = try await rt.engine()
-        let have = await target.state
-        var ops: [Op] = []
-        for coll in [TallyxSchema.categories, TallyxSchema.tags, TallyxSchema.tasks] {
-            for (id, rec) in source.colls[coll] ?? [:] where DevsyncCore.isVisible(rec) && have.colls[coll]?[id] == nil {
-                ops.append(.create(coll: coll, id: id, fields: recordValues(rec)))
-            }
-        }
+        let ops = BringMerge.plan(from: source, fromId: from, into: await target.state, device: await target.device)
         if !ops.isEmpty { try await target.write(ops) }
+        return BringMerge.message(for: ops)
     }
 }
 

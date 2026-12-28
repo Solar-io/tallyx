@@ -51,6 +51,24 @@ enum TaskViewType {
         }
     }
 
+    /// The view's own order, used until another sort is picked. Lists without one are in Manual order.
+    var defaultOrder: TaskOrder.Field {
+        switch self {
+        case .completed: return .finished
+        case .today: return .today
+        case .all, .important, .planned: return .manual
+        }
+    }
+
+    /// What the sort menu calls that order.
+    var defaultOrderName: String {
+        switch self {
+        case .completed: return "Finished"
+        case .today: return "Important first"
+        case .all, .important, .planned: return TaskSortOption.manual.rawValue
+        }
+    }
+
     var supportsGrouping: Bool {
         self == .planned || self == .all
     }
@@ -59,6 +77,7 @@ enum TaskViewType {
 // MARK: - Sort Options
 
 enum TaskSortOption: String, CaseIterable {
+    case manual = "Manual"
     case priority = "Priority"
     case dueDate = "Date"
     case title = "Name"
@@ -66,6 +85,7 @@ enum TaskSortOption: String, CaseIterable {
 
     var icon: String {
         switch self {
+        case .manual: return "line.3.horizontal"
         case .priority: return "flag"
         case .dueDate: return "calendar"
         case .title: return "textformat"
@@ -133,6 +153,7 @@ struct TaskListView: View {
     @Environment(\.modelContext) private var modelContext
     @EnvironmentObject var syncManager: SyncManager
     @Environment(\.libraryWriter) private var writer
+    @EnvironmentObject private var session: LibrarySession
     // PERF-001 Fix D: batch-fault the `category`/`tags` relationships with the parent
     // fetch (instead of a lazy N+1 relationship fault per row during scroll). Prefetch
     // only changes HOW relationships are loaded, not WHICH rows are returned — results
@@ -148,7 +169,7 @@ struct TaskListView: View {
     }
 
     @State private var searchText = ""
-    @State private var sortOption: TaskSortOption = .priority
+    @State private var sortOption: TaskSortOption = .manual
     @State private var sortAscending = false
     @State private var groupOption: TaskGroupOption = .none
     @State private var collapsedSections: Set<String> = []
@@ -190,28 +211,15 @@ struct TaskListView: View {
     }
 
     private func sortTasks(_ tasks: [TaskEntity]) -> [TaskEntity] {
-        tasks.sorted { a, b in
-            let result: Bool
-            switch sortOption {
-            case .priority:
-                result = a.priority.sortOrder < b.priority.sortOrder
-            case .dueDate:
-                if let dateA = a.dueDate, let dateB = b.dueDate {
-                    result = dateA < dateB
-                } else if a.dueDate != nil {
-                    result = true
-                } else if b.dueDate != nil {
-                    result = false
-                } else {
-                    result = a.sortOrder < b.sortOrder
-                }
-            case .title:
-                result = a.title.localizedCompare(b.title) == .orderedAscending
-            case .createdAt:
-                result = a.createdAt < b.createdAt
-            }
-            return sortAscending ? !result : result
+        let field: TaskOrder.Field
+        switch sortOption {
+        case .manual: field = viewType.defaultOrder
+        case .priority: field = .priority
+        case .dueDate: field = .dueDate
+        case .title: field = .title
+        case .createdAt: field = .createdAt
         }
+        return TaskOrder.sorted(tasks, by: field, reversed: sortAscending)
     }
 
     // MARK: - Grouped Tasks
@@ -329,7 +337,17 @@ struct TaskListView: View {
             icon: viewType.emptyIcon,
             title: viewType.emptyTitle,
             message: viewType.emptyMessage
-        )
+        ) {
+            // The first screen of a new install: how an assistant's tasks get here.
+            if viewType == .today && !session.mode.isServer {
+                Text("Tasks from your AI: connect Claude to Tallyx for Mac, turn on sync there, then pair this iPhone in Browse, Settings, Sync and devices. They arrive when Tallyx is open here.")
+                    .font(InkFont.body(13))
+                    .foregroundStyle(InkColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+                    .accessibilityIdentifier("today.aiTasks")
+            }
+        }
     }
 
     // MARK: - Flat List
@@ -413,7 +431,8 @@ struct TaskListView: View {
                             }
                         } label: {
                             HStack {
-                                Label(option.rawValue, systemImage: option.icon)
+                                Label(option == .manual ? viewType.defaultOrderName : option.rawValue,
+                                      systemImage: option.icon)
                                 if sortOption == option {
                                     Image(systemName: sortAscending ? "chevron.up" : "chevron.down")
                                 }
@@ -470,7 +489,7 @@ struct TaskListView: View {
         let title = task.title
         let writer = writer
         Task {
-            guard (try? await writer.archiveTask(id: id)) != nil else { return }
+            guard await session.attempt("delete the task", { try await writer.archiveTask(id: id) }) else { return }
             UndoCenter.shared.offer("Deleted “\(title)”") { try await writer.unarchiveTask(id: id) }
         }
     }
@@ -550,4 +569,85 @@ extension View {
     }
     .modelContainer(for: TaskEntity.self, inMemory: true)
     .environmentObject(SyncManager.shared)
+}
+
+// MARK: - Archived
+
+/// The web's Archived view. On the phone "delete" is archive, so this is where a deleted task is brought back.
+struct ArchivedTasksView: View {
+    @EnvironmentObject var session: LibrarySession
+    @EnvironmentObject var notificationManager: NotificationManager
+    @Environment(\.libraryWriter) private var writer
+    @Environment(\.inkAccent) private var accent
+    @Environment(\.modelContext) private var modelContext
+    @Query private var allTasks: [TaskEntity]
+
+    /// Most recently deleted first; subtasks too, each needs its own way back.
+    static func archived(_ tasks: [TaskEntity]) -> [TaskEntity] {
+        tasks.liveTasks().filter(\.isArchived).sorted {
+            ($0.archivedAt ?? .distantPast, $0.id) > ($1.archivedAt ?? .distantPast, $1.id)
+        }
+    }
+
+    /// The task, and every archived task above it: a subtask restored under a deleted task would stay hidden.
+    static func toRestore(_ id: String, in tasks: [TaskEntity]) -> [String] {
+        let byId = Dictionary(tasks.liveTasks().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var ids: [String] = []
+        var seen: Set<String> = []
+        var next: String? = id
+        while let current = next, seen.insert(current).inserted, let task = byId[current] {
+            if task.isArchived { ids.append(current) }
+            next = task.parentTaskId
+        }
+        return ids
+    }
+
+    var body: some View {
+        let tasks = Self.archived(allTasks)
+        Group {
+            if tasks.isEmpty {
+                ContentUnavailableView("No archived tasks", systemImage: "archivebox",
+                                       description: Text("Tasks you delete are kept here."))
+            } else {
+                List {
+                    Section {
+                        ForEach(tasks, id: \.id) { task in row(task) }
+                    } footer: {
+                        Text("Tasks you delete are kept here. Restore puts one back where it was.")
+                            .font(InkFont.body(12)).foregroundStyle(InkColor.textMuted)
+                    }
+                    .listRowBackground(InkColor.cardSurface)
+                }
+                .scrollContentBackground(.hidden)
+            }
+        }
+        .background(InkColor.canvas.ignoresSafeArea())
+    }
+
+    private func row(_ task: TaskEntity) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(task.title).font(InkFont.body(15)).foregroundStyle(InkColor.textPrimary).modifier(TaskTitleLines(lines: 2))
+                if let name = task.category?.name {
+                    Text(name).font(InkFont.body(12)).foregroundStyle(InkColor.textMuted).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+            Button("Restore") { restore(task.id) }
+                .buttonStyle(.borderless)
+                .foregroundStyle(accent)
+                .accessibilityLabel("Restore \(task.title)")
+        }
+        .accessibilityIdentifier("archived.row")
+    }
+
+    private func restore(_ id: String) {
+        let ids = Self.toRestore(id, in: allTasks)
+        let writer = writer
+        Task {
+            guard await session.attempt("restore the task", { for id in ids { try await writer.unarchiveTask(id: id) } }) else { return }
+            let tasks = (try? modelContext.fetch(FetchDescriptor<TaskEntity>())) ?? []
+            await notificationManager.syncAllNotifications(tasks: tasks)
+        }
+    }
 }

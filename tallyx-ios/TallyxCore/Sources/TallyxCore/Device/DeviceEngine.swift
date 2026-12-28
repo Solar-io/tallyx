@@ -12,6 +12,8 @@ public protocol DeviceEngine: AnyObject {
     func currentDevice() async throws -> String
     /// One transaction: apply the ops, commit once, return the changes.
     @discardableResult func write(_ ops: [Op]) async throws -> [Change]
+    /// One transaction: merge changes that already carry their stamps (kept copies).
+    @discardableResult func merge(_ changes: [Change]) async throws -> [Change]
 }
 
 /// Builds the library's `Engine` once, on first use (its initialiser is async and loads the store), and
@@ -53,4 +55,6 @@ public final class EngineAdapter: DeviceEngine {
     public func currentDevice() async throws -> String { try await holder.get().device }
     @discardableResult
     public func write(_ ops: [Op]) async throws -> [Change] { try await holder.get().write(ops) }
+    @discardableResult
+    public func merge(_ changes: [Change]) async throws -> [Change] { try await holder.get().merge(stamped: changes) }
 }

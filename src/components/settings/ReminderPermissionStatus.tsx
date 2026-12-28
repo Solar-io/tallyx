@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { CardContent } from '@/components/ui/card';
-import { howToAllowReminders, reminderPermission, requestReminderPermission } from '@/lib/reminders/permission';
+import { howToAllowReminders, reminderPermission, reminderWarningTitle, requestReminderPermission } from '@/lib/reminders/permission';
 
 /** Shown only while reminders cannot be shown. Looks again when the window is returned to. */
 export function ReminderPermissionStatus() {
@@ -20,7 +20,7 @@ export function ReminderPermissionStatus() {
   return (
     <CardContent className="space-y-3">
       <p className="text-sm text-amber-800 dark:text-amber-300" role="alert">
-        Notifications are off, so reminders will not show. {howToAllowReminders()}
+        {reminderWarningTitle(state)}. {howToAllowReminders()}
       </p>
       {state === 'default' && (
         <Button size="sm" onClick={() => void requestReminderPermission().catch(() => {}).then(look)}>

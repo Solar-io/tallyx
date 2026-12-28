@@ -44,6 +44,24 @@ describe('visible task selection', () => {
     expect(result.current.visibleTaskIds).toEqual(['parent', 'dated-child']);
   });
 
+  it.each(['today', 'reminders'] as const)('orders subtasks among the tasks in %s, not after them', (view) => {
+    useUIStore.getState().setCurrentView(view);
+    // as the query returns them: root tasks, then subtasks
+    query.tasks = [
+      task('later', { dueDate: '2026-10-03', reminderAt: '2026-10-05T09:00:00.000Z' as never }),
+      task('urgent-child', { parentTaskId: 'later', priority: 'high', dueDate: '2026-10-03', reminderAt: '2026-10-04T09:00:00.000Z' as never }),
+    ];
+    const { result } = renderHook(() => useTaskListData());
+    expect(result.current.visibleTaskIds).toEqual(['urgent-child', 'later']);
+  });
+
+  it.each([['today', 'Important first'], ['reminders', 'Reminder time'], ['all', 'Manual']] as const)(
+    'names the default order of %s "%s"', (view, label) => {
+      useUIStore.getState().setCurrentView(view);
+      render(<TaskControls visibleTaskIds={[]} total={0} onSelectAll={() => {}} />);
+      expect(screen.getByText(label, { exact: false })).toBeTruthy();
+    });
+
   it('uses category-only query results with no grouping', () => {
     useUIStore.getState().setSelectedCategoryId('list', ['child-list']);
     useUIStore.getState().setSearchQuery('sysmon');

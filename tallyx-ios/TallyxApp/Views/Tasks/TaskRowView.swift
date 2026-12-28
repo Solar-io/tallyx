@@ -49,10 +49,22 @@ private enum RowFormatters {
     }()
 }
 
+/// A task's name in a list is cut after `lines`, except at the accessibility text sizes, where two
+/// lines hold only a few words: there the whole name shows.
+struct TaskTitleLines: ViewModifier {
+    let lines: Int
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        content.lineLimit(typeSize.isAccessibilitySize ? nil : lines)
+    }
+}
+
 struct TaskRowView: View {
     @Bindable var task: TaskEntity
-    @State private var showingDetail = false
+    @Environment(OpenTaskPage.self) private var page: OpenTaskPage?
     @Environment(\.libraryWriter) private var writer
+    @EnvironmentObject private var session: LibrarySession
 
     // Appearance settings
     @AppStorage("appearance.compactMode") private var compactMode = false
@@ -100,14 +112,25 @@ struct TaskRowView: View {
             // Title + meta line
             VStack(alignment: .leading,
                    spacing: compactMode ? InkMetrics.titleMetaSpacingCompact : InkMetrics.titleMetaSpacing) {
+                if let parentId = task.parentTaskId {
+                    ParentTask(id: parentId) { parent in
+                        Text("Subtask of \(parent.title)")
+                            .font(InkFont.meta(12))
+                            .foregroundStyle(InkColor.textSecondary)
+                            .modifier(TaskTitleLines(lines: 1))
+                    }
+                }
+
                 Text(task.title)
                     .inkRowTitle(compact: compactMode, completed: task.isCompleted)
-                    .lineLimit(compactMode ? 1 : 2)
+                    .modifier(TaskTitleLines(lines: compactMode ? 1 : 2))
 
-                if hasVisibleMetadata && !compactMode {
-                    metadataRow
-                } else if compactMode && hasMinimalMetadata {
-                    minimalMetadataRow
+                SubtaskCount(of: task.id) { done, total in
+                    if !compactMode && (hasVisibleMetadata || total > 0) {
+                        metadataRow(done: done, total: total)
+                    } else if compactMode && (hasMinimalMetadata || total > 0) {
+                        minimalMetadataRow(done: done, total: total)
+                    }
                 }
             }
 
@@ -131,10 +154,7 @@ struct TaskRowView: View {
         .opacity(task.isCompleted ? InkMetrics.completedRowOpacity : 1.0)
         .contentShape(Rectangle())
         .onTapGesture {
-            showingDetail = true
-        }
-        .sheet(isPresented: $showingDetail) {
-            TaskDetailView(task: task)
+            page?.task = task
         }
     }
 
@@ -144,11 +164,12 @@ struct TaskRowView: View {
         task.category != nil ||
         (task.dueDate != nil && showDueDates) ||
         !task.tags.isEmpty ||
-        task.reminderAt != nil
+        task.reminderAt != nil ||
+        task.repeatPattern != nil
     }
 
     private var hasMinimalMetadata: Bool {
-        (task.dueDate != nil && showDueDates) || task.category != nil
+        (task.dueDate != nil && showDueDates) || task.category != nil || task.repeatPattern != nil
     }
 
     // MARK: - Completion Button
@@ -160,7 +181,14 @@ struct TaskRowView: View {
         Button {
             let wasCompleted = task.isCompleted
             let id = task.id
-            Task { try? await writer.setCompleted(id: id, !wasCompleted) }
+            let title = task.title
+            let writer = writer
+            Task {
+                let saved = await session.attempt("change the task") { try await writer.setCompleted(id: id, !wasCompleted) }
+                if saved && !wasCompleted {
+                    UndoCenter.shared.offer("Completed “\(title)”") { try await writer.setCompleted(id: id, false) }
+                }
+            }
             // Haptic feedback
             let impactFeedback = UIImpactFeedbackGenerator(style: .light)
             impactFeedback.impactOccurred()
@@ -179,60 +207,85 @@ struct TaskRowView: View {
 
     // MARK: - Minimal Metadata Row (compact mode)
 
-    private var minimalMetadataRow: some View {
+    private func minimalMetadataRow(done: Int, total: Int) -> some View {
         HStack(spacing: 6) {
-            if let category = task.category {
-                HStack(spacing: 4) {
-                    ProjectDot(hex: category.color)
-                    Text(category.name)
-                        .inkMeta()
-                        .lineLimit(1)
-                }
-            }
-            if let dueDate = task.dueDate, showDueDates {
-                Text(formatDueDate(dueDate))
-                    .inkMono(size: 11, color: dueDateColor(dueDate))
-            }
+            categoryMark
+            dueDateText
+            repeatMark
+            if total > 0 { SubtaskMark(done: done, total: total) }
         }
     }
 
     // MARK: - Metadata Row
 
-    private var metadataRow: some View {
-        HStack(spacing: InkMetrics.metaItemSpacing) {
-            // Category (project dot + name)
-            if let category = task.category {
-                HStack(spacing: 4) {
-                    ProjectDot(hex: category.color)
-                    Text(category.name)
-                        .inkMeta()
-                        .lineLimit(1)
+    /// One line when it all fits; on a narrow phone, two. The date never breaks: the list's name gives way.
+    private func metadataRow(done: Int, total: Int) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: InkMetrics.metaItemSpacing) {
+                whenAndWhere
+                extras(done: done, total: total)
+            }
+            .fixedSize()
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: InkMetrics.metaItemSpacing) { whenAndWhere }
+                if total > 0 || !task.tags.isEmpty {
+                    HStack(spacing: InkMetrics.metaItemSpacing) { extras(done: done, total: total) }
                 }
             }
+        }
+    }
 
-            // Due date (mono, colored by urgency)
-            if let dueDate = task.dueDate, showDueDates {
-                Text(formatDueDate(dueDate))
-                    .inkMono(size: 11, color: dueDateColor(dueDate))
-            }
+    /// The list, the due date, and what repeats or rings.
+    @ViewBuilder
+    private var whenAndWhere: some View {
+        categoryMark
+        dueDateText
+        repeatMark
+        if task.reminderAt != nil {
+            Image(systemName: "bell.fill")
+                .font(.system(size: 10))
+                .foregroundStyle(InkColor.textMuted)
+        }
+    }
 
-            // Reminder indicator
-            if task.reminderAt != nil {
-                Image(systemName: "bell.fill")
-                    .font(.system(size: 10))
-                    .foregroundStyle(InkColor.textMuted)
-            }
+    @ViewBuilder
+    private func extras(done: Int, total: Int) -> some View {
+        if total > 0 { SubtaskMark(done: done, total: total) }
+        ForEach(task.tags.prefix(2)) { tag in
+            InkTag(name: tag.name, hex: tag.color)
+        }
+        if task.tags.count > 2 {
+            Text("+\(task.tags.count - 2)")
+                .inkMono(size: 11, color: InkColor.textMuted)
+        }
+    }
 
-            // Tags (#name)
-            if !task.tags.isEmpty {
-                ForEach(task.tags.prefix(2)) { tag in
-                    InkTag(name: tag.name, hex: tag.color)
-                }
-                if task.tags.count > 2 {
-                    Text("+\(task.tags.count - 2)")
-                        .inkMono(size: 11, color: InkColor.textMuted)
-                }
+    @ViewBuilder
+    private var categoryMark: some View {
+        if let category = task.category {
+            HStack(spacing: 4) {
+                ProjectDot(hex: category.color)
+                Text(category.name)
+                    .inkMeta()
+                    .lineLimit(1)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var dueDateText: some View {
+        if let dueDate = task.dueDate, showDueDates {
+            Text(Self.dueText(dueDate, time: task.dueTime))
+                .inkMono(size: 11, color: dueDateColor(dueDate))
+                .lineLimit(1)
+                .fixedSize()
+        }
+    }
+
+    @ViewBuilder
+    private var repeatMark: some View {
+        if let pattern = task.repeatPattern {
+            RepeatMark(pattern: pattern)
         }
     }
 
@@ -268,30 +321,27 @@ struct TaskRowView: View {
         }
     }
 
-    private func formatDueDate(_ date: Date) -> String {
-        let calendar = Calendar.current
-
-        if calendar.isDateInToday(date) {
-            if let dueTime = task.dueTime, !dueTime.isEmpty {
-                return "Today \(formatTimeString(dueTime))"
-            }
-            return "Today"
-        } else if calendar.isDateInTomorrow(date) {
-            return "Tomorrow"
-        } else if calendar.isDateInYesterday(date) {
-            return "Yesterday"
-        }
-
-        let formatter: DateFormatter
-        if calendar.component(.year, from: date) == calendar.component(.year, from: Date()) {
-            formatter = RowFormatters.monthDay
+    /// The day, and the time set for it when it is today or still to come.
+    static func dueText(_ date: Date, time: String?, now: Date = Date(), calendar: Calendar = .current) -> String {
+        let today = calendar.startOfDay(for: now)
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today
+        let day: String
+        if calendar.isDate(date, inSameDayAs: today) {
+            day = "Today"
+        } else if calendar.isDate(date, inSameDayAs: tomorrow) {
+            day = "Tomorrow"
+        } else if let yesterday = calendar.date(byAdding: .day, value: -1, to: today), calendar.isDate(date, inSameDayAs: yesterday) {
+            day = "Yesterday"
+        } else if calendar.component(.year, from: date) == calendar.component(.year, from: now) {
+            day = RowFormatters.monthDay.string(from: date)
         } else {
-            formatter = RowFormatters.monthDayYear
+            day = RowFormatters.monthDayYear.string(from: date)
         }
-        return formatter.string(from: date)
+        guard date >= today, let time, !time.isEmpty else { return day }
+        return "\(day) \(formatTimeString(time))"
     }
 
-    private func formatTimeString(_ timeString: String) -> String {
+    private static func formatTimeString(_ timeString: String) -> String {
         if let date = RowFormatters.time24.date(from: timeString) {
             return RowFormatters.time12.string(from: date)
         }

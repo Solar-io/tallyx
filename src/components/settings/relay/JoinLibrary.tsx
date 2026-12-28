@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Camera, Loader2, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { JoinCodeError } from '@/lib/devsync/pairing';
+import { isLoopbackHost, JoinCodeError, normalizeLanInput, RelayUrlError, validateLanUrl } from '@/lib/devsync/pairing';
 import { beginJoin, JoinIncompleteError, type JoinOptions } from '@/lib/devsync/join';
 import { finishJoin } from '@/lib/devsync/resumeJoin';
 import { currentPageCrypto, syncContextProblem } from '@/lib/devsync/syncContext';
@@ -13,6 +13,7 @@ import { KEEP_OPEN } from '@/lib/devsync/joinStatus';
 import { listDevices, removeListedDevice, type ListedDevice } from '@/lib/devsync/devices';
 import { countOwnTasks } from '@/lib/localdb/device/samples';
 import { DeviceList } from './DeviceList';
+import { probeHost, refusedByHost } from './LocalNetworkOption';
 import { getActiveLibraryId, setActiveLibrary } from '@/lib/localdb/device/meta';
 import { withBasePath } from '@/lib/config/target';
 import { checkJoinCode, effectiveRelayUrl, withLibraryDb } from './libraryActions';
@@ -39,7 +40,18 @@ function codeErrorText(e: JoinCodeError): string {
     case 'format': return 'That is not a Tallyx pairing code.';
     case 'no-relay': return 'This code does not say where to sync, and this copy of Tallyx has no sync service set up.';
     case 'bad-relay': return `The address in this code cannot be used: ${e.message}.`;
+    case 'bad-lan': return `That host address cannot be used: ${e.message}.`;
     default: return e.message;
+  }
+}
+
+/** As the sync itself will ask: an answer this page is not allowed to read is no use to it. */
+async function hostAnswersPage(url: string): Promise<boolean> {
+  try {
+    const space = url.startsWith('http:') && !isLoopbackHost(new URL(url).hostname) ? { targetAddressSpace: 'local' } : {};
+    return (await fetch(`${url}/v1/info`, { cache: 'no-store', ...space } as RequestInit)).ok;
+  } catch {
+    return false;
   }
 }
 
@@ -50,11 +62,14 @@ function canScan(): boolean {
 
 export function JoinLibrary({
   ownRelayUrl,
+  hostField = false,
   currentLibraryName,
   currentLibraryId,
   onJoined = () => window.location.assign(withBasePath('/')),
 }: {
   ownRelayUrl: string | undefined;
+  /** A web copy set up to sync with a host: offer to type the host's address. */
+  hostField?: boolean;
   currentLibraryName?: string;
   currentLibraryId?: string;
   /** After the joined library became the active one. Default: reload into it. */
@@ -62,6 +77,7 @@ export function JoinLibrary({
 }) {
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState('');
+  const [address, setAddress] = useState('');
   const [step, setStep] = useState<Step>({ s: 'enter' });
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -87,12 +103,16 @@ export function JoinLibrary({
   const reset = () => {
     setOpen(false);
     setCode('');
+    setAddress('');
     setStep({ s: 'enter' });
     setError(null);
     setScanning(false);
   };
 
   // Whether to bring tasks is not here: `beginJoin` takes it once and stores it with the pending join.
+  const typedHost = (): string | undefined =>
+    hostField && address.trim() ? validateLanUrl(normalizeLanInput(address)) : undefined;
+
   const options = (confirmChange = false): JoinOptions => ({
     ownRelayUrl,
     confirmChange,
@@ -127,13 +147,13 @@ export function JoinLibrary({
     setError(null);
     setStep({ s: 'downloading', tasks: null });
     try {
-      const begun = await beginJoin(code, { ...options(confirmed), bring: bringMine && mine > 0 });
+      const begun = await beginJoin(code, { ...options(confirmed), hostUrl: typedHost(), bring: bringMine && mine > 0 });
       if (begun.kind === 'existing') {
         // This library is already on this device: switch to it instead of copying it again.
         if ((await getActiveLibraryId()) === begun.libraryId) {
           // Already in use here, so nothing reloads: say what changed.
           reset();
-          if (begun.lanUrl) toast.success('Local network host added', { description: `${begun.lanUrl} is set for this library on this device.` });
+          if (begun.lanUrl) toast.success('Host added', { description: `${begun.lanUrl} is set for this library on this device.` });
           return;
         }
         await setActiveLibrary(begun.libraryId);
@@ -154,13 +174,31 @@ export function JoinLibrary({
     if (page) { setError(page); return; }
     setChecking(true);
     try {
-      const checked = await checkJoinCode(code, ownRelayUrl);
+      const host = typedHost();
+      const checked = await checkJoinCode(code, ownRelayUrl, host);
+      // Before anything is written: from this click, which is when a browser may ask for permission.
+      if (host) {
+        try {
+          await probeHost(host);
+        } catch {
+          setError(host.startsWith('https:') ? refusedByHost() : 'The host did not answer. Check the address and that it is on this network.');
+          return;
+        }
+      }
+      // No sync service and no address typed: the code's own host is all there is, so ask it now,
+      // rather than offer a join this page cannot finish.
+      if (!host && hostField && !checked.relayUrl && !ownRelayUrl && checked.lanUrl && !(await hostAnswersPage(checked.lanUrl))) {
+        setError(`This web page cannot reach ${checked.lanUrl.replace(/^https?:\/\//, '')}, the address in the code. Enter the https address of the computer that hosts your library under Host address.`);
+        return;
+      }
       setViaLan(checked.relayUrl === undefined);
       setBringForeign(false);
       if (checked.confirm) setStep({ s: 'confirm', ...checked.confirm, foreign: checked.foreign });
       else await join();
     } catch (e) {
-      setError(e instanceof JoinCodeError ? codeErrorText(e) : e instanceof Error ? e.message : 'That code cannot be used');
+      setError(e instanceof JoinCodeError ? codeErrorText(e)
+        : e instanceof RelayUrlError ? `That host address cannot be used: ${e.message}.`
+        : e instanceof Error ? e.message : 'That code cannot be used');
     } finally {
       setChecking(false);
     }
@@ -219,6 +257,25 @@ export function JoinLibrary({
                 )}
               </div>
 
+              {hostField && (
+                <div className="space-y-1.5">
+                  <label htmlFor="join-host" className="block text-sm font-medium text-foreground">Host address (only if this page cannot use the code alone)</label>
+                  <input
+                    id="join-host"
+                    value={address}
+                    onChange={(e) => { setAddress(e.target.value); setError(null); }}
+                    placeholder="https://tasks-host.example.com:8443"
+                    autoComplete="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    className="h-9 w-full max-w-sm rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  />
+                  <p className="text-muted-foreground" style={{ fontSize: '12px' }}>
+                    The https address of the computer that hosts your library. That computer must allow this page.
+                  </p>
+                </div>
+              )}
+
               {scanning && <QrScanner onCode={(c) => { setCode(c); setScanning(false); }} onClose={() => setScanning(false)} />}
 
               <p className="text-muted-foreground" style={{ fontSize: '13px' }}>
@@ -255,13 +312,13 @@ export function JoinLibrary({
                   <span>
                     {step.relayUrl && <>This code syncs through <span data-testid="join-confirm-host" className="font-semibold break-all">{step.relayUrl}</span>.</>}
                     {step.relayUrl && step.lanUrl && ' '}
-                    {step.lanUrl && <>This code names the local network host <span data-testid="join-confirm-lan" className="font-semibold">{step.lanUrl.replace(/^http:\/\//, '')}</span>.</>}
+                    {step.lanUrl && <>This syncs through the host <span data-testid="join-confirm-lan" className="font-semibold">{step.lanUrl.replace(/^http:\/\//, '')}</span>.</>}
                   </span>
                 </p>
                 <p id="join-confirm-desc" className="mt-1 pl-6 text-amber-900/90 dark:text-amber-200/90" style={{ fontSize: '13px' }}>
                   {step.relayUrl && <>That is not the sync service this copy of Tallyx is set up with. Only continue if you set this up. Your tasks will sync through it from now on. </>}
-                  {step.lanUrl && !step.relayUrl && !ownRelayUrl && <>This library will sync only with this device on your Wi-Fi. </>}
-                  {step.lanUrl && <>The host keeps a copy of your tasks and syncs with this device over your Wi-Fi. The local connection is plain http and is not encrypted; task contents are sealed before they leave this device.</>}
+                  {step.lanUrl && !step.relayUrl && !ownRelayUrl && <>This library will sync only through that host. </>}
+                  {step.lanUrl && <>The host keeps a copy of your tasks and syncs with this device. {step.lanUrl.startsWith('http:') && 'The local connection is plain http and is not encrypted; '}Task contents are sealed before they leave this device.</>}
                 </p>
               </div>
               {step.foreign && mine > 0 && (

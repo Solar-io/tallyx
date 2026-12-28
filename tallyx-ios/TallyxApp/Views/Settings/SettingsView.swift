@@ -18,6 +18,9 @@ struct SettingsView: View {
         #endif
     }
 
+    /// Off for a new install: there is no server to run. See `LibraryRegistry.offersServerSignIn`.
+    @State private var offersServerSignIn = false
+
     var body: some View {
         NavigationStack(path: $path) {
             List {
@@ -76,6 +79,39 @@ struct SettingsView: View {
 
                 }
 
+                if !session.mode.isServer {
+                    Section {
+                        NavigationLink {
+                            YourDataView()
+                        } label: {
+                            settingsLabel("Back up and export", icon: "externaldrive")
+                        }
+                        .accessibilityIdentifier("settings.data")
+                    } header: {
+                        Text("Your data").inkGroupHeader()
+                    }
+                    .listRowBackground(InkColor.cardSurface)
+                }
+
+                Section {
+                    NavigationLink {
+                        ErrorLogView()
+                    } label: {
+                        settingsLabel("Error log", icon: "list.bullet.rectangle")
+                    }
+                    .accessibilityIdentifier("settings.log")
+
+                    NavigationLink {
+                        StartCleanView()
+                    } label: {
+                        settingsLabel("Start clean", icon: "arrow.counterclockwise")
+                    }
+                    .accessibilityIdentifier("settings.startClean")
+                } header: {
+                    Text("If something is wrong").inkGroupHeader()
+                }
+                .listRowBackground(InkColor.cardSurface)
+
                 // About Section
                 Section {
                     HStack {
@@ -126,6 +162,7 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(InkColor.canvas.ignoresSafeArea())
             .navigationTitle("Settings")
+            .onAppear { offersServerSignIn = session.registry.offersServerSignIn(buildSwitch: Configuration.serverSignIn) }
             .navigationDestination(for: String.self) { route in
                 if route == SettingsView.syncRoute, let runtime = session.runtime {
                     DeviceSyncSettingsView(runtime: runtime, session: session)
@@ -159,8 +196,10 @@ struct SettingsView: View {
                     }
                     .accessibilityIdentifier("settings.syncAndDevices")
                 }
-                Button("Sign in to a Tallyx server") { try? session.switchTo(.server) }
-                    .foregroundStyle(accent)
+                if offersServerSignIn {
+                    Button("Sign in to a Tallyx server") { try? session.switchTo(.server) }
+                        .foregroundStyle(accent)
+                }
             }
         } header: {
             Text("Where your tasks live").inkGroupHeader()

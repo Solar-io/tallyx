@@ -45,11 +45,13 @@ struct EntityWriter {
             title: draft.title,
             notes: draft.notes,
             dueDate: draft.dueDate,
+            dueTime: draft.dueTime,
             reminderAt: draft.reminderAt,
             duration: draft.duration,
             priority: draft.priority,
             difficulty: draft.difficulty,
             isImportant: draft.isImportant,
+            parentTaskId: try draft.parentTaskId.map { try self.task($0).id },
             syncStatus: createStatus
         )
         task.category = try optionalCategory(draft.categoryId)
@@ -83,6 +85,8 @@ struct EntityWriter {
             task.completedAt = done ? Date() : nil
         }
         if let v = p.categoryId { task.category = try optionalCategory(v) }
+        // "null" and not nil: the push has to tell the server that the repeat was switched off
+        if let v = p.recurrence { task.recurrence = canonicalJson(v?.asPicked.json ?? .null) }
         if let ids = p.tagIds { task.tags = try tags(ids) }
         task.updatedAt = Date()
         touch(task)

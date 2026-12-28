@@ -1,6 +1,7 @@
 import XCTest
 import SwiftData
 import TallyxCore
+@testable import Tallyx
 
 /// D2: the device store, the devsync-backed `DeviceWriter` and the recurrence successor over two
 /// device libraries. Every test ends with the projection check (`DeviceLib.assertProjection`).
@@ -18,7 +19,7 @@ final class DeviceLibraryTests: XCTestCase {
         try DeviceLib(dir: dir, device: device, clock: clock ?? TestClock(start), hub: hub)
     }
 
-    /// What a web device writes for a recurring task (iOS has no recurrence editor).
+    /// What a web device writes for a recurring task.
     private func seedRecurring(_ l: DeviceLib, id: String = "anchor") async throws {
         try await l.engine.write([.create(coll: TallyxSchema.tasks, id: Key(id), fields: [
             "title": "Water plants", "notes": .null, "categoryId": .null, "parentTaskId": .null,
@@ -37,6 +38,109 @@ final class DeviceLibraryTests: XCTestCase {
             $0["name"]?.stringValue == "spawns the next day" && $0["tz"]?.stringValue == "America/Toronto"
         })
         return try XCTUnwrap(c["expected"]?["id"]?.stringValue)
+    }
+
+    // MARK: subtasks of a repeating task
+
+    private let weekly = RecurrencePattern(pattern: "weekly", interval: 1)
+
+    /// "Weekly shop" (Saturday 2099-03-07) with Milk (due the day before) and Eggs, which has one of its own.
+    private func seedShop(_ l: DeviceLib) async throws -> String {
+        let shop = try await l.writer.createTask(TaskDraft(title: "Weekly shop", dueDate: toronto(2099, 3, 7), recurrence: weekly))
+        _ = try await l.writer.createTask(TaskDraft(title: "Milk", dueDate: toronto(2099, 3, 6), parentTaskId: shop))
+        let eggs = try await l.writer.createTask(TaskDraft(title: "Eggs", parentTaskId: shop))
+        _ = try await l.writer.createTask(TaskDraft(title: "Free range", parentTaskId: eggs))
+        return shop
+    }
+
+    /// "title due under <parent's due date> done|open", sorted.
+    private func shape(_ l: DeviceLib) -> [String] {
+        let byId = Dictionary(uniqueKeysWithValues: l.tasks.map { ($0.id, $0) })
+        return l.tasks.map { t in
+            let under = t.parentTaskId.flatMap { byId[$0] }.map { " under \($0.title) \($0.dueDate.map(l.dayString) ?? "-")" } ?? ""
+            return "\(t.title) \(t.dueDate.map(l.dayString) ?? "-")\(under) \(t.isCompleted ? "done" : "open")"
+        }.sorted()
+    }
+
+    private let shopBefore = [
+        "Eggs - under Weekly shop 2099-03-07 open",
+        "Free range - under Eggs - open",
+        "Milk 2099-03-06 under Weekly shop 2099-03-07 open",
+        "Weekly shop 2099-03-07 open",
+    ]
+    private let shopAfter = [
+        "Eggs - under Weekly shop 2099-03-07 done",
+        "Eggs - under Weekly shop 2099-03-14 open",
+        "Free range - under Eggs - done",
+        "Free range - under Eggs - open",
+        "Milk 2099-03-06 under Weekly shop 2099-03-07 done",
+        "Milk 2099-03-13 under Weekly shop 2099-03-14 open",
+        "Weekly shop 2099-03-07 done",
+        "Weekly shop 2099-03-14 open",
+    ]
+
+    func testTheNextCopyKeepsTheSubtasksAndUndoPutsEverythingBack() async throws {
+        let l = try lib("DEVICE_A")
+        let shop = try await seedShop(l)
+        XCTAssertEqual(shape(l), shopBefore)
+        try await l.writer.setCompleted(id: shop, true)
+        XCTAssertEqual(shape(l), shopAfter)
+        try await l.writer.setCompleted(id: shop, false)
+        XCTAssertEqual(shape(l), shopBefore)
+        try await l.writer.setCompleted(id: shop, true)
+        XCTAssertEqual(shape(l), shopAfter)
+        try await l.assertProjection()
+    }
+
+    func testUndoKeepsACopyWhoseSubtaskWasTickedAndLeavesEarlierTicksAlone() async throws {
+        let clock = TestClock(start)
+        let l = try lib("DEVICE_A", clock)
+        let shop = try await seedShop(l)
+        let milk = try XCTUnwrap(l.tasks.first { $0.title == "Milk" }).id
+        try await l.writer.setCompleted(id: milk, true) // before the shop, at another moment
+        clock.advance(60)
+        try await l.writer.setCompleted(id: shop, true)
+        let next = try XCTUnwrap(l.tasks.first { $0.title == "Milk" && !$0.isCompleted }).id
+        clock.advance(60)
+        try await l.writer.setCompleted(id: next, true)
+        try await l.writer.setCompleted(id: shop, false)
+        XCTAssertEqual(shape(l), [
+            "Eggs - under Weekly shop 2099-03-07 open",
+            "Eggs - under Weekly shop 2099-03-14 open",
+            "Free range - under Eggs - open",
+            "Free range - under Eggs - open",
+            "Milk 2099-03-06 under Weekly shop 2099-03-07 done",
+            "Milk 2099-03-13 under Weekly shop 2099-03-14 done",
+            "Weekly shop 2099-03-07 open",
+            "Weekly shop 2099-03-14 open",
+        ])
+        try await l.assertProjection()
+    }
+
+    func testTwoPhonesCompletingApartMakeOneSetOfSubtasks() async throws {
+        let clock = TestClock(start)
+        let a = try lib("DEVICE_A", clock), b = try lib("DEVICE_B", clock)
+        let shop = try await seedShop(a)
+        try await DeviceLib.sync(a, b)
+        try await a.writer.setCompleted(id: shop, true)
+        clock.advance(60)
+        try await b.writer.setCompleted(id: shop, true)
+        try await DeviceLib.sync(a, b)
+        try await DeviceLib.sync(a, b)
+        XCTAssertEqual(shape(a), shopAfter)
+        XCTAssertEqual(shape(b), shopAfter)
+        // the web's ids: occ_ of (new parent, the subtask copied)
+        let next = try XCTUnwrap(a.tasks.first { $0.title == "Weekly shop" && !$0.isCompleted }).id
+        let milk = try XCTUnwrap(a.tasks.first { $0.title == "Milk" && $0.isCompleted }).id
+        XCTAssertEqual(a.tasks.first { $0.title == "Milk" && !$0.isCompleted }?.id, successorId(seriesId: next, nextDueDate: milk))
+        try await a.assertProjection()
+        try await b.assertProjection()
+    }
+
+    func testASetAsideLibraryIsOfferedInWords() {
+        XCTAssertEqual(LibraryRegistry.switchBackTitle("Set aside Dec 26, 2026 at 9:45 AM"),
+                       "Switch back to the tasks set aside on Dec 26, 2026 at 9:45 AM")
+        XCTAssertEqual(LibraryRegistry.switchBackTitle("My tasks"), "Switch back to My tasks")
     }
 
     // MARK: the writer
@@ -365,6 +469,134 @@ final class DeviceLibraryTests: XCTestCase {
         }
     }
 
+    /// Two devices can each make a kept copy before hearing of the other's. The one made later must not
+    /// undo what was done to the copy made earlier.
+    func testACopyMadeLaterByAnotherDeviceDoesNotOverwriteAChangeToIt() async throws {
+        for deleted in [true, false] {
+            hub = try TestHub()
+            let n = deleted ? "D" : "C"
+            let clockA = TestClock(start), clockB = TestClock(start)
+            let a = try lib("DEVICEA\(n)", clockA), b = try lib("DEVICEB\(n)", clockB)
+            let id = try await a.writer.createTask(TaskDraft(title: "Shopping", notes: "start"))
+            try await DeviceLib.sync(a, b)
+            clockA.advance(10)
+            clockB.advance(20)
+            try await b.writer.updateTask(id: id, TaskPatch(notes: "milk"))
+            if deleted { try await delete(a, TallyxSchema.tasks, id) }
+            else { try await a.writer.updateTask(id: id, TaskPatch(notes: "eggs")) }
+            try await DeviceLib.sync(a, b)
+            try await b.syncThroughHub()
+
+            // A makes the copy and renames it; B, not having heard, makes its own an hour later.
+            try await a.writer.keepBothTexts()
+            let suffix = deleted ? " (deleted, edit kept)" : " (conflict copy)"
+            let copy = try XCTUnwrap(a.tasks.first { $0.title == "Shopping" + suffix })
+            clockA.advance(60)
+            try await a.writer.updateTask(id: copy.id, TaskPatch(title: "Renamed on A", priority: .high))
+            clockB.advance(3600)
+            try await b.writer.keepBothTexts()
+            XCTAssertNotNil(b.task(copy.id), "both devices give the copy the same id")
+            try await DeviceLib.sync(a, b)
+            try await b.syncThroughHub()
+
+            for d in [a, b] {
+                XCTAssertEqual(d.task(copy.id)?.title, "Renamed on A", "deleted: \(deleted)")
+                XCTAssertEqual(d.task(copy.id)?.priority, .high, "deleted: \(deleted)")
+                try await d.assertProjection()
+            }
+        }
+    }
+
+    /// The same, when what was done to the earlier copy is deleting it: the later one must not bring it back.
+    func testACopyMadeLaterByAnotherDeviceDoesNotBringBackADeletedOne() async throws {
+        for deleted in [true, false] {
+            hub = try TestHub()
+            let n = deleted ? "D" : "C"
+            let clockA = TestClock(start), clockB = TestClock(start)
+            let a = try lib("DEVICEA\(n)", clockA), b = try lib("DEVICEB\(n)", clockB)
+            let id = try await a.writer.createTask(TaskDraft(title: "Shopping", notes: "start"))
+            try await DeviceLib.sync(a, b)
+            clockA.advance(10)
+            clockB.advance(20)
+            try await b.writer.updateTask(id: id, TaskPatch(notes: "milk"))
+            if deleted { try await delete(a, TallyxSchema.tasks, id) }
+            else { try await a.writer.updateTask(id: id, TaskPatch(notes: "eggs")) }
+            try await DeviceLib.sync(a, b)
+            try await b.syncThroughHub()
+
+            try await a.writer.keepBothTexts()
+            let suffix = deleted ? " (deleted, edit kept)" : " (conflict copy)"
+            let copy = try XCTUnwrap(a.tasks.first { $0.title == "Shopping" + suffix })
+            clockA.advance(60)
+            try await delete(a, TallyxSchema.tasks, copy.id)
+            clockB.advance(3600)
+            try await b.writer.keepBothTexts()
+            XCTAssertNotNil(b.task(copy.id))
+            for _ in 0..<3 {
+                try await DeviceLib.sync(a, b)
+                try await b.syncThroughHub()
+                try await a.writer.keepBothTexts()
+                try await b.writer.keepBothTexts()
+            }
+
+            for d in [a, b] {
+                XCTAssertEqual(d.tasks.filter { $0.title.hasPrefix("Shopping" + suffix) }.map(\.id), [], "deleted: \(deleted)")
+                try await d.assertProjection()
+            }
+        }
+    }
+
+    /// Two devices list the same tasks the same way: manual order as the web's, Completed newest first.
+    func testTwoDevicesListTasksInTheSameOrder() async throws {
+        let clockA = TestClock(start), clockB = TestClock(start)
+        let a = try lib("DEVICE_A", clockA), b = try lib("DEVICE_B", clockB)
+        var ids: [String] = []
+        for title in ["one", "two", "three", "four"] {
+            clockA.advance(1)
+            ids.append(try await a.writer.createTask(TaskDraft(title: title)))
+        }
+        // each new task goes last, numbered as the web numbers them
+        XCTAssertEqual(a.tasks.map(\.sortOrder).sorted(), [1000, 2000, 3000, 4000])
+        try await DeviceLib.sync(a, b)
+        for d in [a, b] {
+            XCTAssertEqual(TaskOrder.sorted(d.tasks.shuffled()).map(\.title), ["one", "two", "three", "four"])
+            // equal priority: manual order decides
+            XCTAssertEqual(TaskOrder.sorted(d.tasks.shuffled(), by: .priority).map(\.title), ["one", "two", "three", "four"])
+        }
+
+        for n in [2, 0, 3, 1] {
+            clockA.advance(100)
+            _ = try await a.writer.setCompleted(id: ids[n], true)
+        }
+        try await DeviceLib.sync(a, b)
+        for d in [a, b] {
+            XCTAssertEqual(TaskOrder.sorted(d.tasks.shuffled(), by: .finished).map(\.title), ["two", "four", "one", "three"])
+        }
+    }
+
+    /// Reminders: soonest first, date and time. Today: starred or high on top, then manual order.
+    func testRemindersAreSoonestFirstAndTodayPutsUrgentOnTop() async throws {
+        let clock = TestClock(start)
+        let a = try lib("DEVICE_A", clock)
+        func add(_ title: String, _ priority: Priority = .none, important: Bool = false, ringsIn: TimeInterval) async throws {
+            clock.advance(1)
+            _ = try await a.writer.createTask(TaskDraft(
+                title: title, reminderAt: start.addingTimeInterval(ringsIn), priority: priority, isImportant: important))
+        }
+        try await add("plain", ringsIn: 9 * 86_400)
+        try await add("low", .low, ringsIn: 7200)
+        try await add("starred", important: true, ringsIn: 86_400)
+        try await add("medium", .medium, ringsIn: -86_400)
+        try await add("high", .high, ringsIn: 3600)
+
+        XCTAssertEqual(TaskOrder.sorted(a.tasks.shuffled(), by: .reminder).map(\.title),
+                       ["medium", "high", "low", "starred", "plain"])
+        XCTAssertEqual(TaskOrder.sorted(a.tasks.shuffled(), by: TaskViewType.today.defaultOrder).map(\.title),
+                       ["high", "starred", "medium", "low", "plain"])
+        XCTAssertEqual(TaskViewType.today.defaultOrderName, "Important first")
+        XCTAssertEqual(TaskViewType.all.defaultOrderName, "Manual")
+    }
+
     /// One editor's changes arriving one sync at a time, in any order, or all together: one copy each.
     func testKeptCopiesDoNotDependOnHowTheChangesArrived() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -387,15 +619,8 @@ final class DeviceLibraryTests: XCTestCase {
                         XCTAssertNotNil(mergeChange(&state, raw: .object(change), schema: TallyxSchema.schema))
                     }
                 }
-                var tickCount = 0
                 func copy() throws {
-                    let ops = KeptEdits.missingCopies(state)
-                    for op in ops {
-                        tickCount += 1
-                        let h = encodeHlc(l: 1_790_000_100_000 + tickCount, c: 0, device: "DEVICE_P")
-                        mergeChange(&state, try buildChange(state: state, schema: TallyxSchema.schema, device: "DEVICE_P", h: h, op: op, vvSelf: 0),
-                                    schema: TallyxSchema.schema)
-                    }
+                    for change in KeptEdits.missingCopies(state) { mergeChange(&state, change, schema: TallyxSchema.schema) }
                 }
                 for n in order {
                     for raw in steps[n] { XCTAssertNotNil(mergeChange(&state, raw: raw, schema: TallyxSchema.schema)) }
@@ -457,16 +682,38 @@ final class DeviceLibraryTests: XCTestCase {
         XCTAssertEqual(Set(states).count, 1)
     }
 
+    /// `tests/fixtures/generated-stamp.json` is what the web stamps, malformed input included.
+    func testGeneratedStampsMatchTheWebs() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("tests/fixtures/generated-stamp.json")
+        let doc = try JSON.parse(try Data(contentsOf: url))
+        let wall = try XCTUnwrap(doc["wall"]?.numberValue)
+        let device = try XCTUnwrap(doc["device"]?.stringValue)
+        let cases = try XCTUnwrap(doc["cases"]?.arrayValue)
+        XCTAssertEqual(cases.count, 9)
+        for c in cases {
+            let got = KeptEdits.generatedStamp(wall: Int(wall), device: device, over: c["over"]?.stringValue)
+            XCTAssertEqual(got, c["want"]?.stringValue, c["name"]?.stringValue ?? "")
+        }
+        let next = try XCTUnwrap(doc["after"]?.arrayValue)
+        XCTAssertEqual(next.count, 4)
+        for c in next {
+            XCTAssertEqual(KeptEdits.after(try XCTUnwrap(c["of"]?.stringValue)), c["want"]?.stringValue, c["name"]?.stringValue ?? "")
+        }
+    }
+
     /// `tests/fixtures/kept-edits.json` is what the web makes of the same state.
     func testKeptCopiesMatchTheWebs() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("tests/fixtures/kept-edits.json")
         let doc = try JSON.parse(try Data(contentsOf: url))
         let state = reviveState(try XCTUnwrap(doc["state"]))
-        let made = KeptEdits.missingCopies(state).compactMap { op -> [String]? in
-            guard case let .create(coll, id, f) = op else { return nil }
-            return [coll.value, id.value, (f["title"] ?? f["name"])?.stringValue ?? "", f["notes"]?.stringValue ?? "",
-                    f["parentTaskId"]?.stringValue ?? ""]
+        let changes = KeptEdits.missingCopies(state).filter { $0.fields["kc"] != nil }
+        for c in changes { XCTAssertTrue(c.alive?.hlc.hasPrefix("0000000000000000-") == true, "a copy loses to any real write") }
+        func text(_ c: Change, _ name: Key) -> String { c.fields[name]?.value.stringValue ?? "" }
+        let made: [[String]] = changes.map { (c: Change) -> [String] in
+            let name = c.fields["title"] == nil ? "name" : "title"
+            return [c.coll.value, c.id.value, text(c, Key(name)), text(c, "notes"), text(c, "parentTaskId")]
         }.sorted { $0[1] < $1[1] }
         let want = try XCTUnwrap(doc["expected"]?.arrayValue).map { e in
             ["coll", "id", "name", "notes", "parent"].map { e[Key($0)]?.stringValue ?? "" }
@@ -534,6 +781,41 @@ final class DeviceLibraryTests: XCTestCase {
         XCTAssertEqual(ca, cb)
     }
 
+    /// A kept copy of a repeating task is a plain task, so the series is never acted on twice. The three
+    /// recurrence fields travel as one register, `series`, which a copy must not take.
+    func testAKeptCopyOfARepeatingTaskDoesNotRepeat() async throws {
+        for deleted in [false, true] {
+            hub = try TestHub()
+            let n = deleted ? "D" : "C"
+            let a = try lib("DEVICEA\(n)"), b = try lib("DEVICEB\(n)")
+            try await seedRecurring(a)
+            try await DeviceLib.sync(a, b)
+            b.clock.advance(20)
+            try await b.writer.updateTask(id: "anchor", TaskPatch(notes: "from B"))
+            a.clock.advance(10)
+            if deleted { try await delete(a, TallyxSchema.tasks, "anchor") }
+            else { try await a.writer.updateTask(id: "anchor", TaskPatch(notes: "from A")) }
+            try await DeviceLib.sync(a, b)
+            try await b.syncThroughHub()
+            try await a.writer.keepBothTexts()
+
+            let copy = try XCTUnwrap(a.tasks.first { $0.id != "anchor" }, "deleted: \(deleted)")
+            let made = try await a.state().colls[TallyxSchema.tasks]?[Key(copy.id)]
+            XCTAssertNil(made?.fields["series"])
+            let values = recordValues(made)
+            for name: Key in ["recurrence", "seriesId", "seriesEndedAt"] { XCTAssertNil(values[name], "\(name.value), deleted: \(deleted)") }
+
+            try await a.writer.setCompleted(id: copy.id, true)
+            XCTAssertEqual(a.tasks.count, deleted ? 1 : 2, "completing the copy spawns nothing")
+            if !deleted {
+                try await a.writer.setCompleted(id: "anchor", true)
+                XCTAssertEqual(a.tasks.count, 3, "the task itself spawns exactly one successor")
+                XCTAssertEqual(a.tasks.filter { !$0.isCompleted }.count, 1)
+            }
+            try await a.assertProjection()
+        }
+    }
+
     func testUncompleteTombstonesAPristineSuccessorAndCompletingAgainRestoresIt() async throws {
         let l = try lib("DEVICE_A")
         try await seedRecurring(l)
@@ -573,6 +855,90 @@ final class DeviceLibraryTests: XCTestCase {
         try await l.assertProjection()
     }
 
+    // MARK: tags on the next copy
+
+    /// A repeating task with the tags green and blue.
+    private func seedTagged(_ l: DeviceLib) async throws -> (green: String, blue: String) {
+        let green = try await l.writer.createTag(TagDraft(name: "green"))
+        let blue = try await l.writer.createTag(TagDraft(name: "blue"))
+        try await seedRecurring(l)
+        try await l.writer.updateTask(id: "anchor", TaskPatch(tagIds: [green, blue]))
+        return (green, blue)
+    }
+
+    func testTheNextCopyKeepsTheTags() async throws {
+        let l = try lib("DEVICE_A"), b = try lib("DEVICE_B")
+        _ = try await seedTagged(l)
+        let sid = try webSuccessorId()
+        try await l.writer.setCompleted(id: "anchor", true)
+        XCTAssertEqual(l.task(sid)?.tags.map(\.name).sorted(), ["blue", "green"])
+        try await DeviceLib.sync(l, b)
+        XCTAssertEqual(b.task(sid)?.tags.map(\.name).sorted(), ["blue", "green"])
+        try await l.assertProjection()
+    }
+
+    func testUncompleteRemovesATaggedCopyAndCompletingAgainGivesItTheTagsOfNow() async throws {
+        let l = try lib("DEVICE_A")
+        let (green, _) = try await seedTagged(l)
+        let sid = try webSuccessorId()
+        try await l.writer.setCompleted(id: "anchor", true)
+        l.clock.advance(60)
+        try await l.writer.setCompleted(id: "anchor", false)
+        XCTAssertNil(l.task(sid), "the copy's tags are the spawn's own, so it is untouched")
+
+        l.clock.advance(60)
+        try await l.writer.updateTask(id: "anchor", TaskPatch(tagIds: [green]))
+        l.clock.advance(60)
+        try await l.writer.setCompleted(id: "anchor", true)
+        XCTAssertEqual(l.task(sid)?.tags.map(\.name), ["green"], "the revived record drops the tag taken off since")
+        try await l.assertProjection()
+    }
+
+    func testUncompleteKeepsACopyWhoseTagsTheUserChanged() async throws {
+        let l = try lib("DEVICE_A")
+        let (green, _) = try await seedTagged(l)
+        let sid = try webSuccessorId()
+        try await l.writer.setCompleted(id: "anchor", true)
+        l.clock.advance(60)
+        try await l.writer.updateTask(id: sid, TaskPatch(tagIds: [green]))
+        l.clock.advance(60)
+        try await l.writer.setCompleted(id: "anchor", false)
+        XCTAssertNotNil(l.task(sid))
+        try await l.assertProjection()
+    }
+
+    /// What quick add's "every monday 9am" saves repeats like a task made on the web.
+    func testARepeatFromQuickAddIsSavedAndRepeats() async throws {
+        let l = try lib("DEVICE_A")
+        let id = try await l.writer.createTask(TaskDraft(
+            title: "Water plants", dueDate: toronto(2099, 3, 9, 0, 0), dueTime: "09:00",
+            recurrence: RecurrencePattern(pattern: "weekly", interval: 1, weekDays: [1])))
+        let values = try await l.taskValues()
+        let saved = try XCTUnwrap(values[id])
+        XCTAssertEqual(saved["recurrence"], .object(["pattern": "weekly", "interval": .number(1), "weekDays": .array([.number(1)])]))
+        XCTAssertEqual(saved["seriesId"]?.stringValue?.hasPrefix("ser_"), true)
+        XCTAssertEqual(saved["dueTime"]?.stringValue, "09:00")
+
+        try await l.writer.setCompleted(id: id, true)
+        let next = try XCTUnwrap(l.tasks.first { $0.id != id })
+        XCTAssertEqual(l.dayString(try XCTUnwrap(next.dueDate)), "2099-03-16")
+        XCTAssertEqual(next.dueTime, "09:00")
+        try await l.assertProjection()
+    }
+
+    /// A repeating task written before every one carried a series: its copy must still be undoable.
+    func testUncompleteRemovesTheCopyOfAnOldRepeatingTaskWithNoSeries() async throws {
+        let l = try lib("DEVICE_A")
+        try await seedRecurring(l)
+        try await l.engine.write([.edit(coll: TallyxSchema.tasks, id: "anchor", fields: ["seriesId": .null])])
+        try await l.writer.setCompleted(id: "anchor", true)
+        XCTAssertEqual(l.tasks.count, 2)
+        l.clock.advance(60)
+        try await l.writer.setCompleted(id: "anchor", false)
+        XCTAssertEqual(l.tasks.map(\.id), ["anchor"])
+        try await l.assertProjection()
+    }
+
     func testAReceivingDeviceNeverSpawnsOrRetracts() async throws {
         let a = try lib("DEVICE_A"), b = try lib("DEVICE_B")
         try await seedRecurring(a)
@@ -605,15 +971,177 @@ final class DeviceLibraryTests: XCTestCase {
         try await l.assertProjection()
     }
 
-    func testSuccessorSpawnAndCompletionAreOneEngineWrite() async throws {
+    func testTheCompletionAndTheSuccessorAreOneMerge() async throws {
         let l = try lib("DEVICE_A")
         try await seedRecurring(l)
         let before = l.engine.pendingChanges
         try await l.writer.setCompleted(id: "anchor", true)
-        XCTAssertEqual(l.engine.pendingChanges, before + 2, "the completion edit and the successor create")
+        XCTAssertEqual(l.engine.pendingChanges, before + 3, "the touch, then the successor create and the completion edit")
         let last2 = Array(l.engine.outbox.suffix(2))
-        XCTAssertEqual(last2[0].id.value, "anchor")
-        XCTAssertEqual(last2[1].alive?.value, .bool(true))
+        XCTAssertEqual(last2[0].alive?.value, .bool(true))
+        XCTAssertTrue(last2[0].alive?.hlc.hasPrefix("0000") == true, "below every real stamp: \(String(describing: last2[0].alive?.hlc))")
+        XCTAssertEqual(last2[1].id.value, "anchor")
+    }
+
+    // MARK: a deleted next copy stays deleted
+
+    /// The delete a web device writes (the phone itself archives).
+    private func deleteOnTheWeb(_ l: DeviceLib, _ id: String) async throws {
+        let state = try await l.engine.currentState()
+        try await l.engine.write(KeptEdits.deleting([(TallyxSchema.tasks, Key(id))], in: state))
+    }
+
+    func testAnArchivedSuccessorStaysArchivedWhenAnUnsyncedDeviceCompletesLater() async throws {
+        let a = try lib("DEVICE_A"), b = try lib("DEVICE_B")
+        try await seedRecurring(a)
+        try await DeviceLib.sync(a, b)
+        let next = try webSuccessorId()
+
+        try await a.writer.setCompleted(id: "anchor", true)
+        try await a.writer.archiveTask(id: next)
+        a.clock.advance(60); b.clock.advance(120)
+        try await b.writer.setCompleted(id: "anchor", true)
+        try await DeviceLib.sync(a, b)
+
+        for l in [a, b] {
+            let values = try await l.taskValues()
+            XCTAssertEqual(values[next]?["isArchived"], .bool(true), "on \(l.device)")
+        }
+    }
+
+    func testADeletedSuccessorStaysDeletedWhenAnUnsyncedDeviceCompletesLater() async throws {
+        let a = try lib("DEVICE_A"), b = try lib("DEVICE_B")
+        try await seedRecurring(a)
+        try await DeviceLib.sync(a, b)
+        let next = try webSuccessorId()
+
+        try await a.writer.setCompleted(id: "anchor", true)
+        try await deleteOnTheWeb(a, next)
+        a.clock.advance(60); b.clock.advance(60)
+        try await b.writer.setCompleted(id: "anchor", true)
+        try await DeviceLib.sync(a, b)
+
+        for l in [a, b] {
+            let ids = try await l.taskValues().keys.sorted()
+            XCTAssertEqual(ids, ["anchor"], "on \(l.device)")
+        }
+    }
+
+    func testASuccessorTakenBackIsMadeAgainByALaterCompletionElsewhere() async throws {
+        let a = try lib("DEVICE_A"), b = try lib("DEVICE_B")
+        try await seedRecurring(a)
+        try await DeviceLib.sync(a, b)
+        let next = try webSuccessorId()
+
+        try await a.writer.setCompleted(id: "anchor", true)
+        try await a.writer.setCompleted(id: "anchor", false)
+        a.clock.advance(60); b.clock.advance(60)
+        try await b.writer.setCompleted(id: "anchor", true)
+        try await DeviceLib.sync(a, b)
+
+        for l in [a, b] {
+            let ids = try await l.taskValues().keys.sorted()
+            XCTAssertEqual(ids, ["anchor", next], "on \(l.device)")
+        }
+    }
+
+    func testAnUnseenEditIsKeptWhenAnUncompleteFollowsThePersonsDelete() async throws {
+        let a = try lib("DEVICE_A"), b = try lib("DEVICE_B"), c = try lib("DEVICE_C")
+        try await seedRecurring(a)
+        let next = try webSuccessorId()
+        try await a.writer.setCompleted(id: "anchor", true)
+        try await DeviceLib.sync(a, b)
+        try await DeviceLib.sync(a, c)
+
+        b.clock.advance(60)
+        try await b.writer.updateTask(id: next, TaskPatch(notes: "use rain water"))
+        c.clock.advance(120)
+        try await deleteOnTheWeb(c, next)
+        a.clock.advance(180)
+        try await a.writer.setCompleted(id: "anchor", false)
+        // The delete and the un-complete meet before the device that edited hears of either.
+        try await DeviceLib.sync(c, a)
+        for _ in 0..<2 {
+            try await DeviceLib.sync(b, a)
+            try await DeviceLib.sync(b, c)
+        }
+        for l in [a, b, c] { try await l.writer.keepBothTexts() }
+
+        for l in [a, b, c] {
+            let kept = try await l.taskValues().filter { $0.key != "anchor" }.values.map { $0["title"]?.stringValue ?? "" }
+            XCTAssertEqual(kept, ["Water plants (deleted, edit kept)"], "on \(l.device)")
+        }
+    }
+
+    // MARK: a completion is one change, or none
+
+    private struct Died: Error {}
+
+    /// Runs `body` with the store failing its `nth` commit and every one after, as if the app died there.
+    private func dying(_ l: DeviceLib, atCommit nth: Int, _ body: () async throws -> Void) async {
+        var n = 0
+        l.store.beforeSave = { n += 1; if n >= nth { throw Died() } }
+        do { try await body(); XCTFail("commit \(nth) was never made") } catch {}
+        l.store.beforeSave = nil
+    }
+
+    private func seedRecurringWithSubtask(_ l: DeviceLib) async throws {
+        try await seedRecurring(l)
+        _ = try await l.writer.createTask(TaskDraft(title: "Can", parentTaskId: "anchor"))
+    }
+
+    private func shapeOfSeries(_ l: DeviceLib) async throws -> [String] {
+        try await l.taskValues().values.map { "\($0["title"]?.stringValue ?? "") \($0["isCompleted"] == .bool(true) ? "done" : "open")" }.sorted()
+    }
+
+    func testDyingPartWayThroughACompletionLeavesNothingHalfDone() async throws {
+        let untouched = ["Can open", "Water plants open"]
+        let completed = ["Can done", "Can open", "Water plants done", "Water plants open"]
+        for (device, nth, saveAsForm) in [("DEVICE_A", 1, false), ("DEVICE_B", 2, false), ("DEVICE_C", 2, true)] {
+            let l = try lib(device)
+            try await seedRecurringWithSubtask(l)
+            await dying(l, atCommit: nth) {
+                if saveAsForm { try await l.writer.updateTask(id: "anchor", TaskPatch(isCompleted: true)) }
+                else { try await l.writer.setCompleted(id: "anchor", true) }
+            }
+            var shape = try await shapeOfSeries(l)
+            XCTAssertEqual(shape, untouched, "commit \(nth), form \(saveAsForm)")
+            // Ticked again days later: one next copy, not a second one beside a half-made one.
+            l.clock.advance(3 * 86_400)
+            try await l.writer.setCompleted(id: "anchor", true)
+            shape = try await shapeOfSeries(l)
+            XCTAssertEqual(shape, completed, "commit \(nth), form \(saveAsForm)")
+        }
+    }
+
+    func testDyingPartWayThroughAnUncompleteHidesNothing() async throws {
+        let completed = ["Can done", "Can open", "Water plants done", "Water plants open"]
+        for (device, nth) in [("DEVICE_A", 1), ("DEVICE_B", 2)] {
+            let l = try lib(device)
+            try await seedRecurringWithSubtask(l)
+            try await l.writer.setCompleted(id: "anchor", true)
+            await dying(l, atCommit: nth) { try await l.writer.setCompleted(id: "anchor", false) }
+            var shape = try await shapeOfSeries(l)
+            XCTAssertEqual(shape, completed, "commit \(nth)")
+            try await l.writer.setCompleted(id: "anchor", false)
+            shape = try await shapeOfSeries(l)
+            XCTAssertEqual(shape, ["Can open", "Water plants open"], "commit \(nth)")
+        }
+    }
+
+    func testCompletingAgainBringsBackASuccessorThisDeviceSawDeleted() async throws {
+        let a = try lib("DEVICE_A")
+        try await seedRecurring(a)
+        let next = try webSuccessorId()
+
+        try await a.writer.setCompleted(id: "anchor", true)
+        try await deleteOnTheWeb(a, next)
+        a.clock.advance(60)
+        try await a.writer.setCompleted(id: "anchor", false)
+        try await a.writer.setCompleted(id: "anchor", true)
+
+        let ids = try await a.taskValues().keys.sorted()
+        XCTAssertEqual(ids, ["anchor", next])
     }
 
     // MARK: remote pages and performance

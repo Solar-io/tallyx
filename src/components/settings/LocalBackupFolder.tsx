@@ -1,5 +1,6 @@
 'use client';
 
+import { isSecondCopyFailure } from '@/lib/backup/desktopDir';
 import { useEffect, useRef, useState } from 'react';
 import { FolderOpen, Loader2, HardDriveDownload, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -37,7 +38,7 @@ function ago(ms: number): string {
 
 /** The one line that says whether backups are working. */
 export function statusLine(s: BackupState): { text: string; tone: 'ok' | 'warn' | 'bad' } {
-  if (s.lastError) return { text: `Backup failed: ${s.lastError}`, tone: 'bad' };
+  if (s.lastError) return { text: isSecondCopyFailure(s.lastError) ? s.lastError : `Backup failed: ${s.lastError}`, tone: 'bad' };
   if (s.mode === 'none') {
     return { text: s.supportsPicker ? 'No backup folder chosen yet.' : 'Backups are unavailable in this browser.', tone: 'warn' };
   }
@@ -181,6 +182,7 @@ export function LocalBackupFolder() {
       toast.error('Could not use that folder', { description: 'Choose a different folder, or check that the drive is connected.' });
     }
     await manager.refreshSecondFolder();
+    void manager.run(true); // copy there now, and judge the day limit by the new choice
   };
 
   const folderHint = getLoadedConfig().backupFolderHint;

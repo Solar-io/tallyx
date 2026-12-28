@@ -138,7 +138,7 @@ struct SyncSettingsView: View {
                             pendingDetail("\(pendingDeleteTasks.count) tasks to delete")
                         }
                         if pendingCategories.count > 0 {
-                            pendingDetail("\(pendingCategories.count) categories pending")
+                            pendingDetail("\(pendingCategories.count) lists pending")
                         }
                         if pendingTags.count > 0 {
                             pendingDetail("\(pendingTags.count) tags pending")

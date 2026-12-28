@@ -5,7 +5,8 @@
 import { describe, it, expect } from 'vitest';
 import kat from '../fixtures/devsync-pairing-kat.json';
 import { decodePairing, encodePairing, hex, unhex } from '@/lib/devsync/core';
-import { JoinCodeError, RelayUrlError, createPairingCode, isLocalHost, readPairingCode, validateRelayUrl } from '@/lib/devsync/pairing';
+import { JoinCodeError, RelayUrlError, createPairingCode, isLocalHost, normalizeLanInput, readPairingCode, validateLanUrl, validateRelayUrl } from '@/lib/devsync/pairing';
+import { DEFAULT_RELAY_URL } from '@/lib/config/tallyxConfig';
 
 describe('devsync pairing vectors, run against the vendored build', () => {
   it('every encode vector produces its recovery code and decodes back', async () => {
@@ -86,5 +87,39 @@ describe('codes Tallyx shows and reads', () => {
     const code = await createPairingCode(KEY, undefined, undefined);
     const flipped = code.slice(0, 20) + (code[20] === '0' ? '1' : '0') + code.slice(21);
     await expect(readPairingCode(flipped, 'https://relay.example.test')).rejects.toMatchObject({ reason: 'checksum' });
+  });
+});
+
+describe('a host behind an https address', () => {
+  const key = new Uint8Array(32).fill(7);
+
+  it('https may name any host; plain http stays on this network', () => {
+    expect(validateLanUrl('https://Host.Example.test:8443/')).toBe('https://host.example.test:8443');
+    expect(validateLanUrl('http://192.168.1.20:8765')).toBe('http://192.168.1.20:8765');
+    for (const bad of ['http://host.example.test:8765', 'http://8.8.8.8:80', 'ws://10.0.0.2:1', 'https://u:p@10.0.0.2', 'https://host.example.test/path']) {
+      expect(() => validateLanUrl(bad), bad).toThrow(RelayUrlError);
+    }
+  });
+
+  it('a typed address without a scheme is http on this network and https elsewhere', () => {
+    expect(normalizeLanInput(' 192.168.1.20:8765 ')).toBe('http://192.168.1.20:8765');
+    expect(normalizeLanInput('study.local:8765')).toBe('http://study.local:8765');
+    expect(normalizeLanInput('host.example.test:8443')).toBe('https://host.example.test:8443');
+    expect(normalizeLanInput('http://host.example.test')).toBe('http://host.example.test');
+  });
+
+  it('a code leaves an https host out, and the typed address stands in for it', async () => {
+    const code = await createPairingCode(key, undefined, 'https://host.example.test:8443');
+    expect(code).toBe(await createPairingCode(key, undefined));
+    await expect(readPairingCode(code, undefined)).rejects.toMatchObject({ reason: 'no-relay' });
+    expect(await readPairingCode(code, DEFAULT_RELAY_URL, 'https://host.example.test:8443'))
+      .toEqual({ key, carried: false, lanUrl: 'https://host.example.test:8443' });
+  });
+
+  it('the typed address replaces the one in a Mac code, and brings no relay with it', async () => {
+    const code = await createPairingCode(key, undefined, 'http://study.local:8765');
+    expect(await readPairingCode(code, DEFAULT_RELAY_URL, 'https://host.example.test:8443'))
+      .toEqual({ key, carried: false, lanUrl: 'https://host.example.test:8443' });
+    await expect(readPairingCode(code, undefined, 'http://host.example.test:1')).rejects.toMatchObject({ reason: 'bad-lan' });
   });
 });

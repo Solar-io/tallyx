@@ -2,6 +2,7 @@ import XCTest
 import CryptoKit
 import SwiftData
 import TallyxCore
+@testable import Tallyx
 import DevsyncCore
 import DevsyncClient
 import DevsyncHost
@@ -287,6 +288,80 @@ final class DeviceSyncTests: XCTestCase {
         XCTAssertNil(a.rt.host)
         let quiet = await eventually { await !listening(port) }
         XCTAssertTrue(quiet, "nothing listens after hosting is turned off")
+    }
+
+    func testHostingOffThenOnKeepsAJoinedPhoneSyncingBothWays() async throws {
+        let a = try rig.phone("A"), b = try rig.phone("B")
+        await a.rt.start()
+        try await a.rt.setLanHosting(true)
+        let port = try XCTUnwrap(a.rt.hostPort)
+        let key = try XCTUnwrap(a.libraryKey)
+        try b.keys.setKey(key, for: "lib")
+        b.reg.configStore.save(LibrarySyncConfig(lanPeer: "127.0.0.1:\(port)"), "lib")
+        await b.rt.start()
+        let first = try await a.rt.writer.createTask(TaskDraft(title: "before"))
+        let arrived = await eventually { b.titles[first] == "before" }
+        XCTAssertTrue(arrived)
+
+        try await a.rt.setLanHosting(false)
+        // written while hosting is off: it must not be lost
+        let offline = try await a.rt.writer.createTask(TaskDraft(title: "while off"))
+        try await a.rt.setLanHosting(true)
+        XCTAssertEqual(a.rt.hostPort, port, "same port: \(a.rt.lastError ?? "no error")")
+        XCTAssertEqual(a.libraryKey, key, "the joined phone's key still works")
+
+        let later = try await a.rt.writer.createTask(TaskDraft(title: "after"))
+        await b.rt.retry()
+        let got = await eventually(40) { b.titles[later] == "after" && b.titles[offline] == "while off" }
+        XCTAssertTrue(got, "the joined phone has \(b.titles.values.sorted()), status \(b.rt.statusLine("lan"))")
+        let back = try await b.rt.writer.createTask(TaskDraft(title: "from the joined phone"))
+        let returned = await eventually(40) { a.titles[back] == "from the joined phone" }
+        XCTAssertTrue(returned)
+    }
+
+    /// The stored port can still be held when hosting is turned on again. The host must start regardless.
+    func testHostingStartsAgainWhenTheStoredPortIsStillHeld() async throws {
+        let a = try rig.phone("A")
+        await a.rt.start()
+        try await a.rt.setLanHosting(true)
+        let port = try XCTUnwrap(a.rt.hostPort)
+        try await a.rt.setLanHosting(false)
+        let freed = await eventually { await !listening(port) }
+        XCTAssertTrue(freed)
+        let occupant = try lanHost(port: port)
+        let held = try await occupant.start().port
+        XCTAssertEqual(held, port)
+        defer { occupant.stop() }
+
+        try await a.rt.setLanHosting(true)
+        XCTAssertNotNil(a.rt.hostPort, a.rt.lastError ?? "no error")
+        XCTAssertNotEqual(a.rt.hostPort, port)
+        XCTAssertTrue(a.rt.portChanged, "codes shown earlier have to be shown again")
+    }
+
+    /// After a restart of the app the host is new, and only the stored port says where it listened.
+    func testANewHostWhoseStoredPortIsHeldListensOnAnother() async throws {
+        let occupant = try lanHost(port: 0)
+        let port = try await occupant.start().port
+        defer { occupant.stop() }
+        let host = try lanHost(port: port)
+        defer { host.stop() }
+        let started = try await host.start()
+        XCTAssertNotEqual(started.port, port)
+        XCTAssertTrue(started.changed)
+    }
+
+    /// Switching to another library and back opens the same host files while the old runtime may still be alive.
+    func testAShutDownRuntimeLetsGoOfTheHostFiles() async throws {
+        let keys = MemoryLibraryKeyStore()
+        let a = try rig.phone("A", keys: keys)
+        await a.rt.start()
+        try await a.rt.setLanHosting(true)
+        await a.rt.shutDown()
+        let again = a.reg.makeRuntime(libraryId: "lib", context: a.ctx, reminders: nil)
+        await again.start()
+        XCTAssertNotNil(again.hostPort, again.lastError ?? "no error")
+        await again.shutDown()
     }
 
     func testBonjourAdvertisementCarriesNoKeyMaterial() async throws {
@@ -618,10 +693,97 @@ final class SharedRelayRulesTests: XCTestCase {
         XCTAssertEqual(r.old, ["only on this iPhone"])
     }
 
+    /// This iPhone and the other device hold the same task; it is ticked and annotated here, then this iPhone
+    /// moves to the other library and brings its tasks.
+    func testBringingKeepsTheTickAndTheNoteOfATaskBothHold() async throws {
+        let a = try rig.phone("A")
+        await a.rt.start()
+        try await a.rt.turnOnRelay(url: relay.url)
+        let taskId = try await a.rt.writer.createTask(TaskDraft(title: "shared"))
+        _ = await eventually { (try? await self.relay.status(of: a.derived!)) == 200 && a.rt.statusLine("relay") == "Up to date" }
+
+        let reg = rig.registry("B", keyStore: MemoryLibraryKeyStore(), defaultRelay: relay.url)
+        let session = LibrarySession(registry: reg, server: ServerHooks(push: {}, fullSync: {}), onActivate: { _, _ in })
+        guard case .device(let oldId) = session.mode else { throw LibrarySyncError.noKey }
+        // The same record in this iPhone's library, with its history.
+        let theirs = await (try await a.rt.engine()).state
+        let mineRuntime = try XCTUnwrap(session.runtime)
+        let mine = try await mineRuntime.engine()
+        let record = try XCTUnwrap(theirs.colls[TallyxSchema.tasks]?[Key(taskId)])
+        try await mine.merge(stamped: [Change(coll: TallyxSchema.tasks, id: Key(taskId), alive: record.alive, fields: record.fields)])
+        try await session.writer.setCompleted(id: taskId, true)
+        try await mine.write([.edit(coll: TallyxSchema.tasks, id: Key(taskId), fields: [
+            "notes": .string("written here"), "updatedAt": .string(TaskRegisters.iso(Date())),
+        ])])
+
+        _ = try await session.join(code: try a.rt.pairingCode(), bring: true)
+        await session.runtime?.start()
+
+        /// Whether the task is ticked there, and its note.
+        func held(_ rt: DeviceLibraryRuntime) async throws -> (done: Bool, notes: String?) {
+            let state = await (try await rt.engine()).state
+            let row = TaskRegisters.row(coll: TallyxSchema.tasks, id: taskId, reader: StateReader(state))
+            return (row?["isCompleted"]?.boolValue == true, row?["notes"]?.stringValue)
+        }
+        let joined = try await held(try XCTUnwrap(session.runtime))
+        XCTAssertTrue(joined.done, "the tick was lost")
+        XCTAssertEqual(joined.notes, "written here")
+        let reached = await eventually {
+            guard let there = try? await held(a.rt) else { return false }
+            return there.done && there.notes == "written here"
+        }
+        XCTAssertTrue(reached, "the other device did not get the tick and the note")
+        XCTAssertNotEqual(session.mode, .device(libraryId: oldId))
+        await session.runtime?.shutDown()
+    }
+
     func testJoiningWithoutBringingLeavesTheTasksWhereTheyWere() async throws {
         let r = try await joinWithATaskOfMyOwn(bring: false)
         XCTAssertEqual(r.joined, ["from the other device"])
         XCTAssertEqual(r.old, ["only on this iPhone"])
+    }
+
+    /// The Wi-Fi route through the screen's own model: the code asks to be confirmed, and "Bring" on the
+    /// confirmation keeps what was chosen beside the code.
+    private func joinOverWifiThroughTheScreen(bring: Bool) async throws -> (offered: Bool, joined: [String], host: [String]) {
+        let a = try rig.phone("A")
+        await a.rt.start()
+        try await a.rt.setLanHosting(true)
+        _ = try await a.rt.writer.createTask(TaskDraft(title: "from the host"))
+        let code = try encodePairing(PairingPayload(key: try XCTUnwrap(a.libraryKey), lan: "127.0.0.1:\(try XCTUnwrap(a.rt.hostPort))"))
+
+        let reg = rig.registry("B", keyStore: MemoryLibraryKeyStore(), defaultRelay: relay.url)
+        let session = LibrarySession(registry: reg, server: ServerHooks(push: {}, fullSync: {}), onActivate: { _, _ in })
+        _ = try await session.writer.createTask(TaskDraft(title: "only on the joining phone"))
+        let model = DeviceSyncViewModel(runtime: try XCTUnwrap(session.runtime), session: session)
+        model.bring = bring
+        model.joinText = code
+        model.join()
+        XCTAssertNotNil(model.confirm, "a Wi-Fi address is confirmed first")
+        let offered = model.bringUnfamiliar
+        model.confirmJoin()
+        let done = await eventually(30) { session.notice == "Joined. Your tasks are loaded." }
+        XCTAssertTrue(done, model.message ?? "the join did not finish")
+        await session.runtime?.start()
+        let want = bring ? 2 : 1
+        _ = await eventually { a.titles.count == want }
+        let joined = ((try? session.container.mainContext.fetch(FetchDescriptor<TaskEntity>())) ?? []).map(\.title).sorted()
+        await session.runtime?.shutDown()
+        return (offered, joined, a.titles.values.sorted())
+    }
+
+    func testJoiningOverWifiKeepsBringOnAndBothPhonesShowTheTask() async throws {
+        let r = try await joinOverWifiThroughTheScreen(bring: true)
+        XCTAssertTrue(r.offered, "Bring is still on at the confirmation")
+        XCTAssertEqual(r.joined, ["from the host", "only on the joining phone"])
+        XCTAssertEqual(r.host, ["from the host", "only on the joining phone"])
+    }
+
+    func testJoiningOverWifiKeepsBringOffWhenItWasSwitchedOff() async throws {
+        let r = try await joinOverWifiThroughTheScreen(bring: false)
+        XCTAssertFalse(r.offered)
+        XCTAssertEqual(r.joined, ["from the host"])
+        XCTAssertEqual(r.host, ["from the host"])
     }
 
     func testAWifiOnlyLibraryIsNotPutOnTheOfferedRelay() async throws {

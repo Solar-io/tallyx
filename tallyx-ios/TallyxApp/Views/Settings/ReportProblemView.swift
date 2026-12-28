@@ -7,13 +7,21 @@ struct ReportProblemView: View {
     var settings: ReportSettings? = ReportSettings.current()
 
     @State private var kind = ReportKind.bug
-    @State private var notes = ""
+    /// Kept until it is sent, so leaving the screen does not lose what was written.
+    @AppStorage("report.draft") private var notes = ""
     @State private var email = ""
     @State private var status = ""
     @State private var sending = false
     @State private var sent = false
 
-    private let facts = ReportFacts.current()
+    @State private var attachErrors = true
+    private let recent = AppLog.shared.recentErrors()
+
+    private var facts: ReportFacts {
+        var f = ReportFacts.current()
+        if attachErrors { f.errors = recent }
+        return f
+    }
 
     private var report: ProblemReport {
         ProblemReport(kind: kind, notes: notes, email: settings == nil ? "" : email, facts: facts)
@@ -46,6 +54,10 @@ struct ReportProblemView: View {
             }
 
             Section {
+                if !recent.isEmpty {
+                    Toggle("Attach recent errors (\(recent.count))", isOn: $attachErrors)
+                        .accessibilityIdentifier("report.errors")
+                }
                 Text(facts.preview)
                     .inkMono(size: 11, color: InkColor.textMuted)
             } header: {
@@ -93,6 +105,7 @@ struct ReportProblemView: View {
             let result = await ProblemReporter(settings: settings).send(report)
             status = result.message
             sent = result.ok
+            if result.ok { UserDefaults.standard.removeObject(forKey: "report.draft") }
             sending = false
         }
     }

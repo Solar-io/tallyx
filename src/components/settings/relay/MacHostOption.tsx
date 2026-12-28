@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useEngineStatus } from '@/components/sync/SyncStatus';
 import type { LanHostControl } from '@/lib/desktop/lanHost';
-import { turnOffHosting, turnOnHosting } from '@/lib/devsync/host';
+import { setHostOrigins, turnOffHosting, turnOnHosting } from '@/lib/devsync/host';
 import { hostAddress, readLanHost, readLanUrl, type LanHostRecord } from '@/lib/devsync/store';
 import { currentPageCrypto, syncContextProblem } from '@/lib/devsync/syncContext';
 import { notifyLibraryChanged } from '@/lib/localdb/device/libraryEvents';
@@ -110,6 +110,13 @@ export function MacHostOption({
             {status.lan?.state === 'stopped' && status.lan.lastError && (
               <p className="text-sm text-destructive" role="alert">{status.lan.lastError}</p>
             )}
+            <WebAddresses
+              origins={state.host?.origins ?? []}
+              onChange={async (origins) => {
+                await withLibraryDb(libraryId, (db) => setHostOrigins(db, origins));
+                setState(await read());
+              }}
+            />
             {pairing ? (
               <PairingCode
                 load={() => withLibraryDb(libraryId, (db) => pairingCodeFor(db, configRelayUrl))}
@@ -140,5 +147,61 @@ export function MacHostOption({
         {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
       </div>
     </li>
+  );
+}
+
+/** The web pages allowed to sync with this computer. Empty unless the person adds one. */
+function WebAddresses({ origins, onChange }: { origins: string[]; onChange: (next: string[]) => Promise<void> }) {
+  const [input, setInput] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const change = async (next: string[]) => {
+    setError(null);
+    try {
+      await onChange(next);
+      setInput('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  return (
+    <div className="space-y-2" data-testid="mac-host-web">
+      <p className="text-sm font-medium text-foreground">Web addresses allowed to connect</p>
+      <p className="text-muted-foreground" style={{ fontSize: '12px' }}>
+        A web copy of Tallyx at one of these addresses may sync with this Mac. None until you add one. The browser
+        also needs an https address that leads to this Mac.
+      </p>
+      {origins.length > 0 && (
+        <ul className="space-y-1">
+          {origins.map((o) => (
+            <li key={o} className="flex items-center justify-between gap-2 text-sm text-foreground">
+              <span className="break-all" style={{ fontFamily: 'var(--font-mono)' }}>{o}</span>
+              <Button size="sm" variant="ghost" onClick={() => void change(origins.filter((x) => x !== o))} aria-label={`Remove ${o}`}>Remove</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        className="flex flex-wrap gap-2"
+        method="post"
+        action="#"
+        onSubmit={(e) => { e.preventDefault(); void change([...origins, input]); }}
+      >
+        <label htmlFor="mac-host-origin" className="sr-only">Web app address</label>
+        <input
+          id="mac-host-origin"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="https://tasks.example.com"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          className="h-8 min-w-0 flex-1 basis-56 rounded-md border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        />
+        <Button type="submit" size="sm" variant="outline" disabled={!input.trim()}>Add</Button>
+      </form>
+      {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+    </div>
   );
 }

@@ -2,8 +2,8 @@ import { createId } from '@paralleldrive/cuid2';
 import { applyOpLocal, type Op } from '../outbox';
 import type { LocalTask } from '../db';
 import type { TallyxDeviceDb } from './db';
-import { retractSuccessorLocal, spawnSuccessorLocal } from './spawn';
-import { commitSynced } from '@/lib/devsync/localWrite';
+import { closeSubtasksLocal, reopenSubtasksLocal, retractSuccessorLocal, spawnSuccessorLocal } from './spawn';
+import { commitSynced, type Derived } from '@/lib/devsync/localWrite';
 import { isSyncedLibrary } from '@/lib/devsync/store';
 
 /**
@@ -22,19 +22,19 @@ import { isSyncedLibrary } from '@/lib/devsync/store';
  */
 export async function commitDeviceOps(db: TallyxDeviceDb, ops: Op[], userId: string): Promise<void> {
   if (ops.length === 0) return;
-  const body = async () => { await applyDeviceOps(db, ops, userId); };
+  const body = async (derived?: Derived) => { await applyDeviceOps(db, ops, userId, derived); };
   if (await isSyncedLibrary(db)) {
     await commitSynced(db, body);
     return;
   }
-  await db.transaction('rw', db.tasks, db.categories, db.tags, db.tombstones, body);
+  await db.transaction('rw', db.tasks, db.categories, db.tags, db.tombstones, async () => { await body(); });
 }
 
-async function applyDeviceOps(db: TallyxDeviceDb, ops: Op[], userId: string): Promise<void> {
+async function applyDeviceOps(db: TallyxDeviceDb, ops: Op[], userId: string, derived?: Derived): Promise<void> {
   const now = new Date().toISOString();
   for (const op of ops) {
     if (op.kind === 'task.complete') {
-      await completeWithSuccessor(db, op, userId, now);
+      await completeWithSuccessor(db, op, userId, now, derived);
       continue;
     }
     const before = op.kind === 'task.patch' ? await db.tasks.get(op.payload.id as string) : undefined;
@@ -57,18 +57,24 @@ async function settleSeries(db: TallyxDeviceDb, id: string, before: LocalTask | 
     await db.tasks.put({ ...t, seriesId: `ser_${createId()}` });
   } else if (!t.recurrence && before?.recurrence && !t.seriesEndedAt) {
     await db.tasks.put({ ...t, seriesEndedAt: now });
+  } else if (t.recurrence && before && !before.recurrence && t.seriesEndedAt) {
+    // Set again after being cleared: the series goes on.
+    await db.tasks.put({ ...t, seriesEndedAt: null });
   }
 }
 
-async function completeWithSuccessor(db: TallyxDeviceDb, op: Op, userId: string, now: string): Promise<void> {
+async function completeWithSuccessor(db: TallyxDeviceDb, op: Op, userId: string, now: string, derived?: Derived): Promise<void> {
   const id = op.payload.id as string;
   const before = (await db.tasks.get(id)) as LocalTask | undefined;
   await applyOpLocal(db, op, userId, now);
   const after = (await db.tasks.get(id)) as LocalTask | undefined;
   if (!before || !after) return;
   if (!before.isCompleted && after.isCompleted) {
-    await spawnSuccessorLocal(db, before, (after.completedAt as string | null) ?? now, now);
+    const completedAt = (after.completedAt as string | null) ?? now;
+    const next = await spawnSuccessorLocal(db, before, completedAt, now, derived?.made);
+    await closeSubtasksLocal(db, before, completedAt, !!next, now);
   } else if (before.isCompleted && !after.isCompleted) {
-    await retractSuccessorLocal(db, before, now);
+    await retractSuccessorLocal(db, before, now, derived?.retracted);
+    await reopenSubtasksLocal(db, before, now);
   }
 }

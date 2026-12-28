@@ -12,6 +12,10 @@ export interface DesktopDir extends DirLike {
   warning?: string;
 }
 
+const SECOND_COPY_FAILED = 'The copy to your second folder failed';
+/** This failure is about the second folder only: the copy on this computer was written. */
+export const isSecondCopyFailure = (error: string): boolean => error.startsWith(SECOND_COPY_FAILED);
+
 export function desktopBackupDir(library: string): DesktopDir {
   const names = () => desktopInvoke<string[]>('backup_list', { library });
   const dir: DesktopDir = {
@@ -24,7 +28,7 @@ export function desktopBackupDir(library: string): DesktopDir {
           write: async (chunk: string) => { data += chunk; },
           close: async () => {
             const warning = await desktopInvoke<string | null>('backup_write', { library, name, text: data });
-            dir.warning = warning ? `saved, but the copy to your second folder failed: ${warning}` : undefined;
+            dir.warning = warning ? `${SECOND_COPY_FAILED}: ${warning}. The copy on this computer was saved.` : undefined;
           },
         }),
       };

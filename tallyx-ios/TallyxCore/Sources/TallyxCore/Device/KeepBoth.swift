@@ -12,9 +12,9 @@ public enum KeepBoth {
     private static let maxVersionChars = 120_000
     /// A copy is a plain task: a second series or a second reminder would act twice. `kc` marks a kept
     /// copy (`KeptEdits.swift`); a copy of one is not one.
-    private static let notCopied: Set<String> = ["recurrence", "seriesId", "seriesEndedAt", "reminderAt", "kc"]
+    private static let notCopied: Set<String> = ["series", "reminderAt", "kc"]
 
-    /// Whether a conflict copy takes this field of the task.
+    /// Whether a conflict copy takes this register of the task.
     static func copies(_ name: Key) -> Bool {
         !notCopied.contains(name.value) && !fields.contains { name.value.hasPrefix($0.1) }
     }
@@ -62,9 +62,11 @@ public enum KeepBoth {
         return heads.filter { $0.device != newest.device && !text(field, $0.value).isEmpty && !same.contains(text(field, $0.value)) }
     }
 
-    /// The creates for the conflict copies `state` calls for and does not hold. A deleted copy is held.
-    public static func missingCopies(_ state: State) -> [Op] {
-        var ops: [Op] = []
+    /// The conflict copies `state` calls for and does not hold. A deleted copy is held. A copy is stamped
+    /// from the write it keeps, with the lowest time, so every device makes the same one and any real edit
+    /// or delete of it wins: merge these with `Engine.merge(stamped:)`, never as ordinary writes.
+    public static func missingCopies(_ state: State) -> [Change] {
+        var out: [Change] = []
         for (id, rec) in state.colls[TallyxSchema.tasks] ?? [:] where isVisible(rec) {
             var byWrite: [String: [String: JSON]] = [:]
             for (field, prefix) in fields {
@@ -73,12 +75,15 @@ public enum KeepBoth {
             for (hlc, texts) in byWrite {
                 let copy = Key(copyId(recordId: id.value, loserHlc: hlc))
                 if state.colls[TallyxSchema.tasks]?[copy] != nil { continue }
-                var f = recordValues(rec).filter { copies($0.key) }
-                f["title"] = .string((texts["title"]?.stringValue ?? f["title"]?.stringValue ?? "") + suffix)
-                if let notes = texts["notes"] { f["notes"] = notes }
-                ops.append(.create(coll: TallyxSchema.tasks, id: copy, fields: f))
+                let h0 = KeptEdits.zero + hlcDevice(hlc)
+                var change = Change(coll: TallyxSchema.tasks, id: copy, alive: Reg(.bool(true), h0))
+                for (name, reg) in rec.fields where copies(name) { change.fields[name] = Reg(reg.value, h0) }
+                let title = texts["title"]?.stringValue ?? rec.fields["title"]?.value.stringValue ?? ""
+                change.fields["title"] = Reg(.string(title + suffix), h0)
+                if let notes = texts["notes"] { change.fields["notes"] = Reg(notes, h0) }
+                out.append(change)
             }
         }
-        return ops
+        return out
     }
 }

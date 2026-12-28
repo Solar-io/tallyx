@@ -13,7 +13,8 @@ import { subscribeLibraryChanged } from '@/lib/localdb/device/libraryEvents';
 import type { User } from '@supabase/supabase-js';
 
 export type AccountState =
-  | { status: 'checking'; user: null; accountId: null; offline: false }
+  /** `storageError`: the device library could not be opened; nothing else will change on its own. */
+  | { status: 'checking'; user: null; accountId: null; offline: false; storageError?: unknown }
   | { status: 'login'; user: null; accountId: null; offline: false }
   /**
    * The static build cannot talk to a server, but its config (or the data on this browser) says it
@@ -72,7 +73,11 @@ export function useAccount(): AccountState {
                 : { status: 'app', user: null, offline: false, mode: 'device', ...next }
             ));
           })
-          .catch(() => {});
+          .catch((error: unknown) => {
+            if (cancelled) return;
+            // An app that is already open stays open.
+            setState((prev) => (prev.status === 'checking' ? { ...CHECKING, storageError: error ?? true } : prev));
+          });
       };
       read();
       const unsubscribe = subscribeLibraryChanged(read);

@@ -62,8 +62,8 @@ export interface CheckedJoinCode {
  * the app's own, and any local network host, is confirmed every time; nothing about an earlier join is
  * remembered. A library already here also confirms a change from its own relay.
  */
-export async function checkJoinCode(code: string, ownRelayUrl: string | undefined): Promise<CheckedJoinCode> {
-  const read = await readPairingCode(code, ownRelayUrl);
+export async function checkJoinCode(code: string, ownRelayUrl: string | undefined, hostUrl?: string): Promise<CheckedJoinCode> {
+  const read = await readPairingCode(code, ownRelayUrl, hostUrl);
   const held = await libraryHolding(read.key);
   const changes = held ? await transportChangesIn(held, read, ownRelayUrl) : {};
   const otherRelay = read.relayUrl !== undefined && !(ownRelayUrl && sameUrl(ownRelayUrl, read.relayUrl)) ? read.relayUrl : undefined;

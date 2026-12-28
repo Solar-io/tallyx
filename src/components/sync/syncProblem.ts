@@ -18,6 +18,7 @@ const KEPT = 'Your changes are kept on this device.';
  */
 export function syncProblem(status: EngineStatus, line: RelayLine | null): SyncProblem | null {
   if (line) {
+    if (line.cloudOff) return { text: `${line.text} To sync with your Mac, see Settings > Where your tasks live.`, retry: false };
     if (line.tone === 'bad') {
       const stopped = line.tag === 'Stopped';
       const text = line.text.replace(/\.?$/, '.');

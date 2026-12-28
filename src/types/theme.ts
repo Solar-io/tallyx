@@ -3,7 +3,7 @@ export const COLOR_MODE_OPTIONS = ['light', 'dark', 'system'] as const;
 export type ColorMode = (typeof COLOR_MODE_OPTIONS)[number];
 
 // Built-in theme preset identifiers
-export const THEME_PRESET_IDS = ['tallyx-slate', 'default', 'ocean', 'dusk', 'rosewood', 'arctic'] as const;
+export const THEME_PRESET_IDS = ['tallyx-slate', 'default', 'ocean', 'dusk', 'rosewood', 'arctic', 'honey'] as const;
 export type ThemePresetId = (typeof THEME_PRESET_IDS)[number];
 
 // A set of CSS variable values (keys are CSS custom property names like "--background")

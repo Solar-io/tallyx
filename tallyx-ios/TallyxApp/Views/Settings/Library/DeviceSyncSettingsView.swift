@@ -44,14 +44,15 @@ struct DeviceSyncSettingsView: View {
                 } else if !runtime.config.needsRepair && runtime.offeredRelayURL != nil {
                     syncMyDevicesSection
                 }
-                if runtime.hasKey { pairSection }
+                // hosting switched off keeps the key, but a code with no address joins nothing
+                if runtime.hasKey && (runtime.config.lanHosting || runtime.config.relayURL != nil || runtime.config.lanPeer != nil) { pairSection }
                 joinSection
                 if runtime.hasKey { removeSection }
                 if synced { backupSection }
                 advancedToggle
                 // a library that already syncs over Wi-Fi keeps its controls in sight
                 if advanced || runtime.config.lanHosting || runtime.config.lanPeer != nil { lanSection }
-                if advanced { relaySection }
+                if advanced && synced { relaySection }
             }
             if let m = model.message {
                 Section { Text(m).font(InkFont.body(14)).foregroundStyle(InkColor.textSecondary).accessibilityIdentifier("sync.message") }
@@ -106,7 +107,6 @@ struct DeviceSyncSettingsView: View {
     private func limits(_ i: SharedRelay.Info) -> String {
         var parts: [String] = []
         if let n = i.maxDevices { parts.append("Up to \(n) devices.") }
-        if let b = i.personMaxBytes { parts.append("\(ByteCountFormatter.string(fromByteCount: Int64(b), countStyle: .file)) of waiting changes.") }
         if i.untilSynced { parts.append("Changes are deleted from the service once your devices have them.") }
         if let d = i.retentionDays { parts.append("If no device connects for \(d) days, you turn sync on again.") }
         return parts.isEmpty ? "Your devices sync through an encrypted relay." : parts.joined(separator: " ")
@@ -243,13 +243,8 @@ struct DeviceSyncSettingsView: View {
 
     private var relaySection: some View {
         Section {
-            TextField("https://relay.example.com", text: $model.relayText)
-                .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
-                .accessibilityIdentifier("sync.relayURL")
-            if runtime.config.relayURL == nil {
-                Button("Turn on") { model.turnOnRelay() }
-                    .foregroundStyle(accent).accessibilityIdentifier("sync.relayOn")
-            } else {
+            if let url = runtime.config.relayURL {
+                Text(url).inkMono(size: 12, color: InkColor.textMuted)
                 if let a = runtime.signInBlockedAddress {
                     Button("Sign in to \(a)") { signInAddress = a }.foregroundStyle(accent)
                 }
@@ -279,7 +274,7 @@ struct DeviceSyncSettingsView: View {
                 if let a = model.lanAddress {
                     row("Address", a).accessibilityIdentifier("sync.lanAddress")
                 } else {
-                    Text("Join Wi-Fi to sync on this network").font(InkFont.body(14)).foregroundStyle(InkColor.textMuted)
+                    Text(WifiAddress.current() == nil ? "Join Wi-Fi to sync on this network" : "This iPhone is not listening yet. Switch hosting off and on.").font(InkFont.body(14)).foregroundStyle(InkColor.textMuted)
                 }
                 if runtime.portChanged { Text("The port changed. Show the code again on your other devices.").font(InkFont.body(14)).foregroundStyle(InkColor.textPrimary) }
                 row("Status", runtime.statusLine("lan"))

@@ -109,6 +109,9 @@ public final class DeviceLibraryRuntime: ObservableObject {
     private var holder: EngineHolder!
     private var reminders: ReminderSync?
     public private(set) var host: LanHost?
+    /// The host while hosting is switched off. Kept because it holds the lock on the host's files until it is
+    /// released, so a second one on the same directory would be refused.
+    private var idleHost: LanHost?
     private var keys: Keys?
     private var foreground = true
     /// Bumped whenever hosting is turned off, the app backgrounds or the library shuts down, so a host start that
@@ -196,6 +199,7 @@ public final class DeviceLibraryRuntime: ObservableObject {
                 if status == 403 && err == "gate" { signInNeeded = true }
                 if err == "device_limit" { deviceLimit = true; Task { await refreshDevices() } }
             }
+            AppLog.shared.log(.syncFailed, status: status)
             lastError = status == 0 ? "\(t): \(err)" : "\(t): \(err) (\(status))"
         case .mailboxGone:
             config.needsRepair = true
@@ -219,7 +223,10 @@ public final class DeviceLibraryRuntime: ObservableObject {
         guard !keepingBoth else { return }
         keepingBoth = true
         defer { keepingBoth = false }
-        do { try await writer.keepBothTexts() } catch { lastError = error.localizedDescription }
+        do { try await writer.keepBothTexts() } catch {
+            AppLog.shared.log(.syncFailed, error: error)
+            lastError = error.localizedDescription
+        }
     }
 
     /// Say so at once, then add the relay's number.
@@ -242,7 +249,11 @@ public final class DeviceLibraryRuntime: ObservableObject {
         started = true
         closed = false
         config = configStore.load(libraryId)
-        do { _ = try await holder.get() } catch { lastError = error.localizedDescription; return }
+        do { _ = try await holder.get() } catch {
+            AppLog.shared.log(.syncFailed, error: error)
+            lastError = error.localizedDescription
+            return
+        }
         hasKey = keyStore.key(for: libraryId) != nil
         if config.lanHosting, hasKey { await startHost() }
         await ensureDeviceName()
@@ -278,6 +289,8 @@ public final class DeviceLibraryRuntime: ObservableObject {
         hostEpoch += 1
         host?.stop()
         host = nil
+        idleHost = nil
+        cache = [:]      // a transport to the host holds its files too
         hostPort = nil
         await holder.reset()
     }
@@ -327,7 +340,10 @@ public final class DeviceLibraryRuntime: ObservableObject {
         let ts = makeTransports(k, config)
         if freshKey {
             do { try await e.repairInPlace(keys: k, transports: ts, persistKeys: nil, registerLocal: { [host] in try host?.registerLocal(k) }) }
-            catch { lastError = error.localizedDescription }
+            catch {
+                AppLog.shared.log(.syncFailed, error: error)
+                lastError = error.localizedDescription
+            }
         } else {
             await e.configure(keys: k, transports: ts)
             await e.kick()
@@ -542,9 +558,11 @@ public final class DeviceLibraryRuntime: ObservableObject {
             hostEpoch += 1
             save()
             host?.stop()
+            idleHost = host ?? idleHost
             host = nil
             hostPort = nil
-            await dropTransportsIfNone()
+            // K and the port stay, so switching hosting on again brings joined devices back with no new code
+            await applyConfiguration()
         }
     }
 
@@ -571,7 +589,11 @@ public final class DeviceLibraryRuntime: ObservableObject {
         let k = loadKeys()
         let before = host.map { ObjectIdentifier($0.server) }
         do {
-            if host == nil { host = try makeHost(port: config.lanPort ?? 0) }
+            if host == nil {
+                host = try idleHost ?? makeHost(port: config.lanPort ?? 0)
+                idleHost = nil
+                host?.applyOrigins(config.webOrigins)
+            }
             host?.bindDelayNanos = hostBindDelayNanos
             if let k { try host?.registerLocal(k) }
             let started = try await host?.start()
@@ -584,6 +606,7 @@ public final class DeviceLibraryRuntime: ObservableObject {
         } catch is LanHost.Superseded {
             return
         } catch {
+            AppLog.shared.log(.syncFailed, error: error)
             lastError = "The local network host did not start: \(error.localizedDescription)"
             return
         }

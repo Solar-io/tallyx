@@ -167,6 +167,13 @@ struct ColorCircle: View {
     let isSelected: Bool
     let action: () -> Void
 
+    /// What VoiceOver calls each swatch.
+    static func name(of hex: String) -> String {
+        ["#E8B43C": "Gold", "#EF4444": "Red", "#F97316": "Orange", "#F59E0B": "Amber", "#84CC16": "Lime",
+         "#22C55E": "Green", "#14B8A6": "Teal", "#06B6D4": "Cyan", "#3B82F6": "Blue", "#8B5CF6": "Violet",
+         "#A855F7": "Purple", "#EC4899": "Pink"][hex] ?? "Custom"
+    }
+
     var body: some View {
         Circle()
             .fill(Color(hex: color))
@@ -184,7 +191,7 @@ struct ColorCircle: View {
             )
             .onTapGesture(perform: action)
             .accessibilityElement()
-            .accessibilityLabel("Accent color")
+            .accessibilityLabel("\(Self.name(of: color)) accent color")
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }

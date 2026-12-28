@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import TallyxCore
 
 struct ContentView: View {
@@ -32,24 +33,51 @@ struct ContentView: View {
 /// the modes existed. `AuthManager` is first touched here, so device mode never builds it.
 struct ServerRootView: View {
     @StateObject private var authManager = AuthManager.shared
+    @EnvironmentObject private var library: LibrarySession
+    /// The account the store on this iPhone has been checked against.
+    @State private var checked: String?
 
     var body: some View {
         Group {
             if authManager.isLoading {
                 SplashView()
             } else if authManager.isAuthenticated {
-                MainTabView()
-                    .modifier(ServerSyncDriver())
+                // nothing is shown, read or sent until the store is known to be this account's
+                if let user = authManager.user?.id, user == checked {
+                    MainTabView()
+                        .modifier(ServerSyncDriver())
+                } else {
+                    SplashView()
+                        .task(id: authManager.user?.id) { await check(authManager.user?.id) }
+                }
             } else {
                 LoginView()
             }
         }
         .environmentObject(authManager)
+        .onAppear { library.registry.claimServerStore(restoredUserId: authManager.restoredUserId) }
+        .onChange(of: authManager.isAuthenticated) { _, signedIn in
+            if !signedIn { checked = nil }
+        }
         .onOpenURL { url in
             Task {
                 try? await authManager.handleCallbackURL(url)
             }
         }
+    }
+
+    private func check(_ user: String?) async {
+        guard let user else { return }
+        guard await library.attempt("open your tasks", {
+            library.registry.claimServerStore(restoredUserId: authManager.restoredUserId)
+            // the reminders waiting on this iPhone were the other store's
+            if try library.adoptServerAccount(user) {
+                NotificationManager.shared.cancelAllNotifications()
+                let tasks = try library.container.mainContext.fetch(FetchDescriptor<TaskEntity>())
+                await NotificationManager.shared.syncAllNotifications(tasks: tasks)
+            }
+        }) else { return }
+        checked = user
     }
 }
 

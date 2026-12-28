@@ -79,6 +79,9 @@ public enum Configuration {
         }
     }
 
+    /// A build for someone who runs the server: offers signing in to it on a new install. Off by default.
+    public static var serverSignIn: Bool { buildSetting("TallyxServerSignIn")?.uppercased() == "YES" }
+
     // MARK: - Supabase
 
     public static var supabaseURL: String {

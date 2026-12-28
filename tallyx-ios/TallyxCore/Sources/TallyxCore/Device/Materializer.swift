@@ -90,6 +90,7 @@ struct Materializer {
         set(e, \.archivedAt, r["archivedAt"]?.stringValue.flatMap(ServerDate.parse))
         set(e, \.sortOrder, r["sortOrder"]?.numberValue ?? 0)
         set(e, \.parentTaskId, r["parentTaskId"]?.stringValue)
+        set(e, \.recurrence, recurrenceText(r["recurrence"]))
         set(e, \.createdAt, date(r["createdAt"]))
         set(e, \.updatedAt, date(r["updatedAt"]))
         set(e, \.syncStatusRaw, SyncStatus.synced.rawValue)
@@ -117,6 +118,12 @@ struct Materializer {
         guard p.count == 3 else { return nil }
         return calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2]))
     }
+}
+
+/// `TaskEntity.recurrence` for a rule register; nil when there is no rule.
+func recurrenceText(_ j: JSON?) -> String? {
+    guard let j, j.objectValue != nil else { return nil }
+    return canonicalJson(j)
 }
 
 /// The words of a note register: a plain string (iPhone) or a Lexical object (web).

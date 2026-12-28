@@ -84,7 +84,7 @@ export function PairingCode({
           </div>
           <div className="min-w-0 flex-1 space-y-3">
             <div>
-              <p className="text-muted-foreground mb-1.5" style={{ fontSize: '12px' }} id="recovery-code-label">Recovery code</p>
+              <p className="text-muted-foreground mb-1.5" style={{ fontSize: '12px' }} id="recovery-code-label">Pairing code</p>
               <div
                 data-testid="recovery-code"
                 aria-labelledby="recovery-code-label"

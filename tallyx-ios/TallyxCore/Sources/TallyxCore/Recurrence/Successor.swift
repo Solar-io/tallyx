@@ -192,8 +192,8 @@ extension SuccessorSource {
     }
 }
 
-/// Has the user left the successor exactly as the spawn made it? Copied fields unchanged, no tags, nothing attached.
-public func isPristineSuccessor(_ before: SuccessorSource, _ successor: SuccessorSource, hasTagsOrAttachments: Bool,
+/// Has the user left the successor exactly as the spawn made it? Copied fields and tags unchanged, nothing attached.
+public func isPristineSuccessor(_ before: SuccessorSource, _ successor: SuccessorSource, tagsChangedOrAttached: Bool,
                                 calendar: Calendar) -> Bool {
     func second(_ s: String?) -> Int? { s.flatMap(ServerDate.parse).map { Int($0.timeIntervalSince1970.rounded(.down)) } }
     let carried = carryReminder(before.reminderAt, dueDate: before.dueDate, nextDueDate: successor.dueDate ?? "", calendar: calendar)
@@ -207,5 +207,80 @@ public func isPristineSuccessor(_ before: SuccessorSource, _ successor: Successo
         && successor.isImportant == before.isImportant
         && successor.notes == before.notes
         && second(successor.reminderAt) == second(carried)
-        && !hasTagsOrAttachments
+        && !tagsChangedOrAttached
+}
+
+/// A copy the next instance gets of one task under the finished one.
+public struct CarriedSubtask: Equatable, Sendable {
+    public var sourceId: String
+    public var source: [Key: JSON]
+    public var id: String
+    public var parentTaskId: String
+    public var dueDate: String?
+    public var reminderAt: String?
+}
+
+/// `carriedSubtasks` of the web: every task under the finished one, at any depth, parents first. Dates and
+/// reminders move by as many days as the task did; the id follows from the new parent and the source, so
+/// two devices make the same records. Of a repeating subtask's copies only the latest is carried.
+public func carriedSubtasks(
+    of beforeId: String, dueDate: String?, rows: [(id: String, value: [Key: JSON])], nextDueDate: String,
+    completedAt: Date, successorParentId: String, calendar: Calendar
+) -> [CarriedSubtask] {
+    func day(_ s: String) -> Date? {
+        let p = s.prefix(10).split(separator: "-").compactMap { Int($0) }
+        guard p.count == 3 else { return nil }
+        return calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2]))
+    }
+    func text(_ date: Date) -> String {
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
+    }
+    guard let next = day(nextDueDate) else { return [] }
+    let from = dueDate.flatMap(day) ?? calendar.startOfDay(for: completedAt)
+    let days = calendar.dateComponents([.day], from: from, to: next).day ?? 0
+    func moved(_ date: Date) -> Date? { calendar.date(byAdding: .day, value: days, to: date) }
+
+    var out: [CarriedSubtask] = []
+    var queue: [(from: String, to: String)] = [(beforeId, successorParentId)]
+    var seen: Set<String> = [beforeId]
+    var n = 0
+    while n < queue.count {
+        let (parent, copyParent) = queue[n]
+        n += 1
+        var series = Set<String>()
+        let kept = rows
+            .filter { $0.value["parentTaskId"]?.stringValue == parent && $0.value["isArchived"] != .bool(true) && !seen.contains($0.id) }
+            .sorted {
+                let a = $0.value["dueDate"]?.stringValue ?? "", b = $1.value["dueDate"]?.stringValue ?? ""
+                return a == b ? $0.id < $1.id : a > b
+            }
+            .filter { $0.value["seriesId"]?.stringValue.map { series.insert($0).inserted } ?? true }
+            .sorted {
+                let a = $0.value["sortOrder"]?.numberValue ?? 0, b = $1.value["sortOrder"]?.numberValue ?? 0
+                return a == b ? $0.id < $1.id : a < b
+            }
+        for row in kept {
+            let id = successorId(seriesId: copyParent, nextDueDate: row.id)
+            out.append(CarriedSubtask(
+                sourceId: row.id, source: row.value, id: id, parentTaskId: copyParent,
+                dueDate: row.value["dueDate"]?.stringValue.flatMap(day).flatMap(moved).map(text),
+                reminderAt: row.value["reminderAt"]?.stringValue.flatMap(ServerDate.parse).flatMap(moved).map { TaskRegisters.iso($0) }))
+            seen.insert(row.id)
+            queue.append((row.id, id))
+        }
+    }
+    return out
+}
+
+/// Is this copy still as the spawn made it, not ticked or edited? Tags are compared by the caller.
+public func isPristineCarriedSubtask(_ c: CarriedSubtask, _ copy: [Key: JSON]) -> Bool {
+    func second(_ s: String?) -> Int? { s.flatMap(ServerDate.parse).map { Int($0.timeIntervalSince1970.rounded(.down)) } }
+    let s = c.source
+    let same = ["title", "categoryId", "dueTime", "duration", "priority", "difficulty", "isImportant", "notes"]
+        .allSatisfy { (copy[Key($0)] ?? .null) == (s[Key($0)] ?? .null) }
+    return same && copy["isCompleted"] != .bool(true) && copy["isArchived"] != .bool(true)
+        && copy["parentTaskId"]?.stringValue == c.parentTaskId
+        && copy["dueDate"]?.stringValue == c.dueDate
+        && second(copy["reminderAt"]?.stringValue) == second(c.reminderAt)
 }

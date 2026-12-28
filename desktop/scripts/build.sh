@@ -6,10 +6,30 @@
 #   APPLE_SIGNING_IDENTITY    a "Developer ID Application" identity in the keychain
 #   TALLYX_NOTARY_PROFILE     a `notarytool store-credentials` profile: notarize and staple
 #   TALLYX_CARGO_FEATURES     `probe` makes a TEST-ONLY build (see src/probe.rs); never publish it
+# The .dmg build stops unless all four TALLYX_REPORT_* settings are found (docs: "Report a problem").
+#   TALLYX_ALLOW_NO_REPORT=1  build without them: the app can copy a report but not send it
+#   TALLYX_REPORT_HANDOFF     a KEY=value file of them, relative to the repo root; read once, then deleted
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [ -d /opt/homebrew/opt/rustup/bin ] && PATH="/opt/homebrew/opt/rustup/bin:$PATH"
 [ -d "$HOME/.cargo/bin" ] && PATH="$PATH:$HOME/.cargo/bin"
+# Settings sent along from the machine that started a remote build.
+if [ -n "${TALLYX_REPORT_HANDOFF:-}" ]; then
+  while IFS= read -r line; do
+    case "$line" in TALLYX_REPORT_*=*) export "${line?}" ;; esac
+  done <"../$TALLYX_REPORT_HANDOFF"
+  rm -f "../$TALLYX_REPORT_HANDOFF"
+fi
+# Checked before anything slow: an app built without them looks fine and cannot send a report.
+# report-env.mjs prints the settings, the signing key included: only count its lines.
+if [ "${1:-}" != test ] && [ "${TALLYX_ALLOW_NO_REPORT:-}" != 1 ] &&
+  ! node --no-warnings ../scripts/report-env.mjs | grep -c . >/dev/null; then
+  echo "build.sh: the Report a problem settings (TALLYX_REPORT_ENDPOINT, _PUBKEY, _KEY_ID, _HMAC) are missing or invalid." >&2
+  echo "Provide all four in the environment or in ~/.config/tallyx/report.env (docs/SELF_HOSTING.md)." >&2
+  [ ! -f scripts/release.sh ] || echo "To build on another machine with this one's settings: desktop/scripts/release.sh" >&2
+  echo "To build an app that cannot send reports: TALLYX_ALLOW_NO_REPORT=1 desktop/scripts/build.sh" >&2
+  exit 1
+fi
 [ -d ../node_modules/.bin ] || (cd .. && npm ci --no-audit --no-fund)
 node scripts/stage-web.mjs
 if [ "${1:-}" = test ]; then

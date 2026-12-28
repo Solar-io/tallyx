@@ -9,7 +9,7 @@
  *    page's precached shell is served, so the app opens offline.
  *  - /api/*, sign-in and auth callbacks are never answered by the worker: no data is ever
  *    cached or served without the server (and a session) behind it.
- *  - A new build waits (no skipWaiting under an open tab); the page activates it on its next load.
+ *  - A new build waits (no skipWaiting under an open tab); the page says so, and activates it on Reload or its next load.
  *  - Push and notification-click handlers are the ones that lived in the old public/sw.js.
  */
 import { Serwist } from 'serwist';

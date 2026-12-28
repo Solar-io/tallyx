@@ -35,20 +35,23 @@ targets:
       base:
         INFOPLIST_FILE: TallyxApp/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: $(TALLYX_BUNDLE_ID)
-        MARKETING_VERSION: "1.0.2"
-        CURRENT_PROJECT_VERSION: 4
+        MARKETING_VERSION: "0.3.8"
+        CURRENT_PROJECT_VERSION: 5
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
+        # iPhone only: the App Store listing is for iPhone. An iPad runs it in compatibility mode.
+        TARGETED_DEVICE_FAMILY: "1"
         ENABLE_PREVIEWS: YES
     info:
       path: TallyxApp/Info.plist
       properties:
         CFBundleDisplayName: Tallyx
         CFBundleName: Tallyx
-        CFBundleShortVersionString: "1.0.2"
-        CFBundleVersion: "4"
+        CFBundleShortVersionString: "0.3.8"
+        CFBundleVersion: "5"
         TallyxDevServerURL: $(TALLYX_DEV_SERVER_URL)
         TallyxProdServerURL: $(TALLYX_PROD_SERVER_URL)
+        TallyxServerSignIn: $(TALLYX_SERVER_SIGN_IN)
         TallyxSupabaseURL: $(TALLYX_SUPABASE_URL)
         TallyxSupabaseAnonKey: $(TALLYX_SUPABASE_ANON_KEY)
         # Device library sync (D3). An empty relay URL offers the shared relay ("off" offers none). An empty
@@ -92,9 +95,6 @@ targets:
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: false
           NSAllowsLocalNetworking: true
-        UIBackgroundModes:
-          - fetch
-          - remote-notification
 
   TallyxTests:
     type: bundle.unit-test

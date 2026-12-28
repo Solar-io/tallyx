@@ -12,6 +12,7 @@ export const LOG_EVENTS = {
   'screen-crashed': 'A screen stopped working and the recovery screen was shown',
   'save-failed': 'A change could not be saved',
   'open-failed': 'The tasks on this device could not be opened',
+  'storage-silent': 'Browser storage did not answer while Tallyx was opening',
   'offline-copy-failed': 'The offline copy could not be read',
   'sync-ok': 'Sync is working again',
   'sync-offline': 'Offline',

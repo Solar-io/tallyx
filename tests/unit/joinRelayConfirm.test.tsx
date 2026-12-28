@@ -273,3 +273,19 @@ describe('bringing this device\'s tasks through another relay or a local network
     expect(checked.foreign).toBe(true);
   });
 });
+
+describe('a host-only web copy, with the Host address left empty', () => {
+  it('does not offer a join it cannot finish when the host in the code does not answer the page', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+    const { JoinLibrary } = await import('@/components/settings/relay/JoinLibrary');
+    const host = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(host);
+    await act(async () => { root.render(createElement(JoinLibrary, { ownRelayUrl: undefined, hostField: true, onJoined: vi.fn() })); });
+    await enterCode(host, await encodePairing({ key, lan: 'studio.local:8765' }));
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain('This web page cannot reach studio.local:8765');
+    expect(host.querySelector('[data-testid="join-confirm-relay"]')).toBeNull();
+    expect(beginJoin).not.toHaveBeenCalled();
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  });
+});

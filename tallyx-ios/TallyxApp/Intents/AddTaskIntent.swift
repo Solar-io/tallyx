@@ -9,14 +9,13 @@ import TallyxCore
 // routes here. Runs in-process (no extension target); the shared container's context
 // is the one `LibrarySession` in `TallyxApp.swift`.
 //
-// Capture semantics mirror Quick Add exactly: trailing date keyword parsed and
-// stripped (QuickAddDateParser), leading capture phrase stripped, and — per the
-// 2026-08-25 default — tasks land due TODAY unless a keyword said otherwise.
+// Capture semantics are Quick Add's (QuickAddParser), and — per the 2026-08-25
+// default — tasks land due TODAY unless the words said otherwise.
 
 struct AddTaskIntent: AppIntent {
     static let title: LocalizedStringResource = "Add Task"
     static let description = IntentDescription(
-        "Adds a task to tallyx, due today by default. A trailing date keyword (tomorrow, friday, on the 3rd) sets the due date."
+        "Adds a task to tallyx, due today by default. Dates, times and repeats (tomorrow 5pm, every monday) are read as in quick add."
     )
 
     @Parameter(title: "Task", requestValueDialog: "What's the task?")
@@ -28,33 +27,41 @@ struct AddTaskIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let (cleanTitle, due) = Self.resolveTitle(taskTitle)
-        guard !cleanTitle.isEmpty else {
+        guard !librarySession.openFailed else {
+            return .result(dialog: "Tallyx could not open your tasks, so nothing was added. Open Tallyx to fix it.")
+        }
+
+        let context = librarySession.container.mainContext
+        let lists = (try? context.fetch(FetchDescriptor<CategoryEntity>())) ?? []
+        let tags = (try? context.fetch(FetchDescriptor<TagEntity>())) ?? []
+        let draft = Self.resolve(taskTitle, lists: lists.map { (id: $0.id, name: $0.name) },
+                                 tags: tags.map { (id: $0.id, name: $0.name) },
+                                 readsRepeats: !librarySession.mode.isServer)
+        guard !draft.title.isEmpty else {
             return .result(dialog: "That came through empty — nothing was added to Tallyx.")
         }
 
         // Through the active library's writer: pending flag + push in server mode, the
         // device library otherwise.
-        _ = try await librarySession.writer.createTask(TaskDraft(
-            title: cleanTitle,
-            dueDate: due ?? Calendar.current.startOfDay(for: Date())
-        ))
+        let id = try await librarySession.writer.createTask(draft)
+        // A time that was taken out of the name has to ring.
+        var created = FetchDescriptor<TaskEntity>(predicate: #Predicate { $0.id == id })
+        created.fetchLimit = 1
+        if draft.reminderAt != nil, let task = try? context.fetch(created).first {
+            await NotificationManager.shared.updateNotificationsForTask(task)
+        }
 
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
-        let when = due.map { formatter.string(from: $0) } ?? formatter.string(from: Date())
-        return .result(dialog: "Added “\(cleanTitle)” for \(when)")
+        let when = formatter.string(from: draft.dueDate ?? Date())
+        return .result(dialog: "Added “\(draft.title)” for \(when)")
     }
 
-    /// Pure title → (clean title, optional due) resolution, shared with the Quick Add
-    /// flow: trailing date keyword parsed + stripped, leading capture phrase stripped.
-    /// The due-today default is applied by the caller.
-    static func resolveTitle(_ raw: String) -> (title: String, due: Date?) {
-        let detection = QuickAddDateParser.detect(in: raw)
-        let dateStripped = detection.map { QuickAddDateParser.strip(raw, range: $0.range) } ?? raw
-        let clean = QuickAddDateParser.stripReminderPhrase(dateStripped)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        return (clean, detection?.date)
+    /// Pure spoken words → task, as Quick Add saves them when nothing is picked by hand.
+    static func resolve(_ raw: String, lists: [(id: String, name: String)] = [], tags: [(id: String, name: String)] = [],
+                        readsRepeats: Bool = true, now: Date = Date(), calendar: Calendar = .current) -> TaskDraft {
+        let parsed = QuickAddParser.parse(raw, lists: lists, tags: tags, readsRepeats: readsRepeats, now: now, calendar: calendar)
+        return QuickAddChoices().draft(typed: raw, parsed: parsed, now: now, calendar: calendar)
     }
 }
 

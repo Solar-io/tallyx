@@ -316,6 +316,32 @@ body[data-row-density="comfortable"] .task-row { --row-h: 44px; --row-py: 10px; 
   color: #ffffff !important;
 }
 
+.sidebar-on-text {
+  color: #ffffff;
+}
+.sidebar-search {
+  background: var(--sidebar-field, oklch(0.322049 0.0284343 257.886));
+  border-color: color-mix(in oklch, white 12%, transparent);
+}
+
+/* A light sidebar (Honey, or a custom theme with one): the white marks above would vanish. */
+:root[data-rail='light'] .sidebar-active {
+  background-color: var(--sidebar-accent) !important;
+  color: var(--sidebar-accent-foreground) !important;
+  box-shadow: inset 2px 0 0 var(--sidebar-primary);
+}
+:root[data-rail='light'] .sidebar-active .sidebar-active-count,
+:root[data-rail='light'] .sidebar-on-text {
+  color: var(--sidebar-accent-foreground) !important;
+}
+:root[data-rail='light'] .sidebar-search {
+  background: var(--card);
+  border-color: var(--border);
+}
+:root[data-rail='light'] .sidebar-shadow {
+  border-right-color: var(--sidebar-border);
+}
+
 /* Command palette overlay. */
 .cp-backdrop {
   position: fixed;
@@ -1079,4 +1105,9 @@ html[data-pri-shade~="low"]    [data-pri-row="low"]:hover {
   .safe-area-pt {
     padding-top: max(0.5rem, env(safe-area-inset-top));
   }
+}
+
+/* The first-run notice sits over the bottom right until accepted: leave room to scroll buttons clear of it. */
+body:has([data-testid='first-run-disclaimer']) [data-settings-page] {
+  padding-bottom: calc(60vh + 2rem);
 }

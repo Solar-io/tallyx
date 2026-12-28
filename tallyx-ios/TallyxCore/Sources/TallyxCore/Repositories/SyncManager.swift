@@ -105,6 +105,7 @@ public final class SyncManager: ObservableObject {
             print("SUCCESS: Full sync completed at \(lastSyncedAt!)")
             syncLog.info("Full sync completed successfully")
         } catch {
+            AppLog.shared.log(.syncFailed, error: error)
             syncError = error
             print("FAILURE: \(error)")
             print("Error type: \(type(of: error))")
@@ -135,6 +136,7 @@ public final class SyncManager: ObservableObject {
             try await taskRepository.performFullSync()
             lastSyncedAt = Date()
         } catch {
+            AppLog.shared.log(.syncFailed, error: error)
             syncError = error
             print("Sync tasks failed: \(error)")
         }
@@ -152,6 +154,7 @@ public final class SyncManager: ObservableObject {
             try await categoryRepository.performFullSync()
             lastSyncedAt = Date()
         } catch {
+            AppLog.shared.log(.syncFailed, error: error)
             syncError = error
         }
     }
@@ -168,6 +171,7 @@ public final class SyncManager: ObservableObject {
             try await tagRepository.performFullSync()
             lastSyncedAt = Date()
         } catch {
+            AppLog.shared.log(.syncFailed, error: error)
             syncError = error
         }
     }
@@ -186,6 +190,7 @@ public final class SyncManager: ObservableObject {
             try await tagRepository.syncPendingChanges()
             syncLog.info("pushPendingChanges completed successfully")
         } catch {
+            AppLog.shared.log(.syncFailed, error: error)
             syncLog.error("Failed to push pending changes: \(error.localizedDescription)")
             syncError = error
         }
@@ -210,6 +215,7 @@ public final class SyncManager: ObservableObject {
             ))
             return tasksCreate.count + tasksUpdate.count + tasksDelete.count
         } catch {
+            AppLog.shared.log(.syncFailed, error: error)
             syncLog.error("Failed to count pending changes: \(error.localizedDescription)")
             return 0
         }

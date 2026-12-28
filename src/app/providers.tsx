@@ -25,12 +25,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <ReportRuntime />
       <AppLogRuntime />
       <LocalSyncProvider />
+      {/* Above the page, not over it (see the component). */}
+      <ProblemNotice />
       {children}
       <Toaster position="top-right" richColors closeButton />
       <ReminderNotifications />
       <WhatsNewDialog />
       <UpdateNotice />
-      <ProblemNotice />
       <FirstRunDisclaimer />
       <ReactQueryDevtools initialIsOpen={false} />
     </QueryClientProvider>

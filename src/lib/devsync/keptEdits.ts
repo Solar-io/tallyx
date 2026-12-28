@@ -1,7 +1,8 @@
 import {
-  copyIdSync, hlcDevice, isVisible, mergeChange,
+  copyIdSync, encodeHlc, hlcDevice, isVisible, mergeChange,
   type Change, type Persisted, type RecordState,
 } from './core';
+import { AS_OF } from './asOf';
 import { lostTexts } from './keepBoth';
 import { CATEGORIES, SCHEMA, TAG_PREFIX, TAGS, TASKS } from './schema';
 import type { Key } from './materialize';
@@ -28,6 +29,18 @@ import type { Key } from './materialize';
  * A copy already covered by another, even a deleted one, is not made.
  *
  * The iPhone app has the same rule (`KeptEdits.swift`).
+ *
+ * What a completion makes by itself (the next copy of a repeating task and its subtasks) is not a
+ * person's act on those records, and two devices make them under one id. So it is stamped in
+ * "generated" time, below every real stamp (`generatedStamp`), and never counts as an edit:
+ * - a delete, edit or archive by a person wins over it, whenever and wherever it is made, so a
+ *   deleted next copy stays deleted when a device that had not seen it completes the task;
+ * - of two generated writes the later one wins: the later completion, as before;
+ * - un-completing takes back a still-generated copy in generated time too, so a completion made
+ *   after that on another device still makes it;
+ * - a device that already holds a person's delete of the copy and makes it again (completing
+ *   again, Undo, restoring a backup) writes a real stamp, so it comes back.
+ * An older app stamps its next copy with real time: that can still bring a deleted one back.
  */
 
 export const KEPT_SUFFIX = ' (deleted, edit kept)';
@@ -42,7 +55,7 @@ const CONTENT: Record<string, readonly string[]> = {
 };
 const NAME: Record<string, string> = { [TASKS]: 'title', [CATEGORIES]: 'name', [TAGS]: 'name' };
 /** A copy is a plain task: the deleted series does not start again. */
-const NOT_COPIED = new Set([SEEN, ORIGIN, 'series']);
+const NOT_COPIED = new Set([SEEN, ORIGIN, 'series', AS_OF]);
 const ZERO = '0000000000000000-';
 const MAX_CHAIN = 10_000;
 /** No device has this id, so a delete stamped with it was made by nobody who could have seen a change. */
@@ -53,6 +66,27 @@ const NOBODY = '--------';
  * `f` and `h` instead: the field, and the stamp of the version it holds.
  */
 interface Origin { o: string; v?: Record<string, string>; f?: 'title' | 'notes'; h?: string }
+
+/**
+ * A time in seconds, from 2004 to 2106: as milliseconds it would be in January or February 1970, so no
+ * real clock reads it. `ZERO`, the stamp of a kept copy, is below it.
+ */
+export const isGenerated = (hlc: string): boolean => hlc >= '000040000000' && hlc < '0001';
+
+/** A stamp's time and counter, short of the last value they can hold. */
+const COUNTABLE = /^(?!f{16})[0-9a-f]{16}-/;
+
+/**
+ * The stamp of what a completion makes or takes back: seconds where a real stamp has milliseconds,
+ * so it is below all of them, with the milliseconds as the counter. Always above `over`.
+ *
+ * `over` is synced data: one that is not a stamp, or that nothing fits above, is ignored.
+ */
+export function generatedStamp(wall: number, device: string, over?: string): string {
+  const h = encodeHlc(Math.floor(wall / 1000), wall % 1000, device);
+  if (!over || !COUNTABLE.test(over) || h > over) return h;
+  return `${(BigInt('0x' + over.slice(0, 16)) + 1n).toString(16).padStart(16, '0')}-${device}`;
+}
 
 /** The `dx` value for records about to be deleted together. */
 export function seenBy(records: Array<RecordState | undefined>): Record<string, string> {
@@ -92,7 +126,7 @@ function unseenEdits(coll: string, rec: RecordState): string[] {
   const born = rec.fields.createdAt?.[1];
   const out = new Set<string>();
   for (const [name, [, hlc]] of Object.entries(rec.fields)) {
-    if (isContent(coll, name) && hlc !== born && unseen(rec, hlc)) out.add(hlc);
+    if (isContent(coll, name) && !isGenerated(hlc) && hlc !== born && unseen(rec, hlc)) out.add(hlc);
   }
   return [...out].sort();
 }
@@ -135,9 +169,10 @@ const untouched = (rec: RecordState): boolean =>
   Object.entries(rec.fields).every(([name, [, hlc]]) => name === 'parentTaskId' || hlc <= rec.alive![1]);
 
 /** The next stamp after `h`, the same on every device. */
-function after(h: string): string {
-  const n = (BigInt('0x' + h.slice(0, 16)) + 1n).toString(16).padStart(16, '0');
-  return `${n}-${NOBODY}`;
+export function after(h: string): string {
+  // `h` is synced data: one that is not a stamp counts as zero, and the last value stays where it is.
+  const n = /^[0-9a-f]{16}/.test(h) ? BigInt('0x' + h.slice(0, 16)) : 0n;
+  return `${(n < 0xffffffffffffffffn ? n + 1n : n).toString(16).padStart(16, '0')}-${NOBODY}`;
 }
 
 /** The nearest deleted task above `rec`, when `rec` was put under it without the delete knowing. */

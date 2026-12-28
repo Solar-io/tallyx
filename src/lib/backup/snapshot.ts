@@ -38,7 +38,11 @@ const byId = <T extends { id: string }>(list: T[]) =>
  * Task-to-tag links are each task's `tagIds` (the same shape the iPhone v1 snapshot used).
  */
 export function buildBackup(rows: BackupRows, now: Date): BackupFile {
-  const tasks = byId(rows.tasks).map((t) => ({ ...t, tagIds: [...(t.tagIds ?? [])].sort() }));
+  // `asRestored` is this device's own note about a restore (`devsync/asOf.ts`), not part of the task.
+  const tasks = byId(rows.tasks).map((t) => {
+    const { asRestored: _asRestored, ...row } = t as typeof t & { asRestored?: unknown };
+    return { ...row, tagIds: [...(t.tagIds ?? [])].sort() };
+  });
   const categories = byId(rows.categories);
   const tags = byId(rows.tags);
   return {

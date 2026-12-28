@@ -36,6 +36,8 @@ public final class LanHost {
     /// What Bonjour publishes. Nothing in it derives from K.
     public let advertisement: BonjourAdvertisement
     public private(set) var port: Int?
+    /// The port this host was asked for, so a new host also gives up on one that is taken.
+    private let storedPort: Int?
     private var running = false
 
     /// - Parameters:
@@ -49,6 +51,7 @@ public final class LanHost {
         cfg.corsOrigins = Self.allowed(origins)
         advertisement = Self.advertisement(name: bonjourName)
         engine = RelayEngine(storage: storage, config: cfg)
+        storedPort = port > 0 ? port : nil
         server = DevsyncHostServer(engine: engine, bind: nil, port: UInt16(clamping: port), bonjour: advertisement)
     }
 
@@ -86,7 +89,7 @@ public final class LanHost {
     public func start() async throws -> (port: Int, changed: Bool) {
         if running, let p = port { return (p, false) }
         let gen = generation
-        let last = port
+        let last = port ?? storedPort
         var lastError: Error?
         for attempt in 0..<6 {
             if let last { server = makeServer(port: last) }     // a server takes its port when it is built

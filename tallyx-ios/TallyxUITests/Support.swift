@@ -77,11 +77,14 @@ class UITestCase: XCTestCase {
     // MARK: - Driving
 
     /// Launch (or relaunch). With `syncScreen`, a DEBUG build opens straight on Sync and devices.
-    func launch(syncScreen: Bool = false) throws {
+    func launch(syncScreen: Bool = false, damageStore: Bool = false, theme: String? = nil, accepted: Bool = true) throws {
         app.terminate()
+        app.launchArguments = ["-TallyxRelayURL", try Self.relayURL()]
         // past the first-run disclaimer, which would cover the screens under test
-        app.launchArguments = ["-TallyxRelayURL", try Self.relayURL(), "-txDisclaimerAccepted", "YES"]
+        if accepted { app.launchArguments += ["-txDisclaimerAccepted", "YES"] }
         if syncScreen { app.launchArguments += ["-TallyxSimOpen", "sync"] }
+        if damageStore { app.launchArguments += ["-TallyxSimDamageStore", "YES"] }
+        if let theme { app.launchArguments += ["-appearance.theme", theme] }
         app.launch()
     }
 
@@ -107,6 +110,16 @@ class UITestCase: XCTestCase {
         await tap(element, file: file, line: line)
         await waitUntil("the keyboard", file: file, line: line) { app.keyboards.firstMatch.exists }
         element.typeText(text)
+    }
+
+    /// Drag the sheet down from its navigation bar, as a person throws it away by accident.
+    func swipeSheetAway(_ title: String) async {
+        let bar = app.navigationBars[title]
+        await appears(bar)
+        let from = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+        from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99)),
+                   withVelocity: .fast, thenHoldForDuration: 0)
+        await waitUntil("\(title) closed") { !bar.exists }
     }
 
     func addTask(_ title: String) async {

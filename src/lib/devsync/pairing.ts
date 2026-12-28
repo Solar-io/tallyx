@@ -1,4 +1,5 @@
 import { decodePairing, encodePairing, PairingError, type PairingReason } from './core';
+import { cloudOffHere } from '@/lib/config/tallyxConfig';
 import { DEFAULT_RELAY_URL, currentRelayUrl } from '@/lib/config/tallyxConfig';
 
 /**
@@ -70,25 +71,37 @@ export function validateRelayUrl(raw: string): string {
 }
 
 /**
- * The local network host's base URL (`http://host:port`, no path), or a RelayUrlError. Plain http is
- * allowed only to a private or loopback address (or `.local`): the host is on this network, and the
- * URL is never sent across the internet (spec 8.12).
+ * The base URL of a library's host (`http://host:port` or `https://host:port`, no path), or a
+ * RelayUrlError. Plain http is allowed only to a private or loopback address (or `.local`): the host
+ * is on this network, and the URL is never sent across the internet (spec 8.12). https may name any
+ * host: an operator can put the host behind an https address for web pages.
  */
 export function validateLanUrl(raw: string): string {
   let u: URL;
   try {
     u = new URL(raw.trim());
   } catch {
-    throw new RelayUrlError('invalid', 'The local network address is not valid');
+    throw new RelayUrlError('invalid', 'The host address is not valid');
   }
-  if (u.protocol !== 'http:') throw new RelayUrlError('scheme', 'The local network host must use http on this network');
-  if (u.username || u.password) throw new RelayUrlError('credentials', 'The local network address must not contain a user name or password');
-  if (!isLocalHost(u.hostname)) throw new RelayUrlError('scheme', 'The local network host must have a private or .local address');
-  if (u.pathname !== '/' && u.pathname !== '') throw new RelayUrlError('invalid', 'The local network address must not have a path');
-  return `http://${u.host}`;
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new RelayUrlError('scheme', 'The host address must start with https://, or http:// on this network');
+  if (u.username || u.password) throw new RelayUrlError('credentials', 'The host address must not contain a user name or password');
+  if (u.protocol === 'http:' && !isLocalHost(u.hostname)) throw new RelayUrlError('scheme', 'A plain http host must have a private or .local address');
+  if (u.pathname !== '/' && u.pathname !== '') throw new RelayUrlError('invalid', 'The host address must not have a path');
+  return `${u.protocol}//${u.host}`;
 }
 
-/** `host:port` of a LAN base URL, which is what a pairing code carries (devsync spec 3.1). */
+/** A host address as a person types it: with no scheme, http on this network and https anywhere else. */
+export function normalizeLanInput(raw: string): string {
+  const t = raw.trim();
+  if (/^[a-z]+:\/\//i.test(t)) return t;
+  try {
+    return `${isLocalHost(new URL(`http://${t}`).hostname) ? 'http' : 'https'}://${t}`;
+  } catch {
+    return `http://${t}`; // not an address at all: validateLanUrl says so
+  }
+}
+
+/** `host:port` of a plain http host, which is all a pairing code can carry (devsync spec 3.1). */
 export function lanHostPort(lanUrl: string): string {
   return new URL(validateLanUrl(lanUrl)).host;
 }
@@ -100,15 +113,16 @@ export const sameUrl = (a: string, b: string): boolean => {
 
 /**
  * The recovery code for a library key: the key, the relay the library uses, and the local network
- * host when this device has one.
+ * host when this device has a plain http one.
  */
 export async function createPairingCode(key: Uint8Array, relayUrl: string | undefined, lanUrl?: string): Promise<string> {
   const carry = relayUrl ? validateRelayUrl(relayUrl) : undefined;
-  const lan = lanUrl ? lanHostPort(lanUrl) : undefined;
+  // The code format means http by `host:port`, so an https host is left out: the joiner types it.
+  const lan = lanUrl && validateLanUrl(lanUrl).startsWith('http:') ? lanHostPort(lanUrl) : undefined;
   return encodePairing({ key, ...(carry ? { relayUrl: carry } : {}), ...(lan ? { lan } : {}) });
 }
 
-export type JoinCodeReason = PairingReason | 'no-relay' | 'bad-relay' | 'bad-lan' | 'relay-change' | 'lan-change';
+export type JoinCodeReason = PairingReason | 'no-relay' | 'bad-relay' | 'bad-lan' | 'relay-change' | 'lan-change' | 'cloud-off';
 
 /** A code that cannot be used to join, with a reason the UI can word. */
 export class JoinCodeError extends Error {
@@ -121,8 +135,9 @@ export class JoinCodeError extends Error {
 /**
  * Decode a typed, pasted or scanned code. The relay is the one in the code, else this device's own
  * `ownRelayUrl`; either must pass `validateRelayUrl`. A code with no relay on a device that has none
- * is refused, unless it carries a local network host: then the library is LAN-only here (no account,
- * no relay; D_DESIGN section 2, "Device and iPhone on the local network") and `relayUrl` is absent.
+ * is refused, unless it carries a local network host or the person typed one (`hostUrl`, which then
+ * stands in for the code's): the library is then LAN-only here (no account, no relay; D_DESIGN
+ * section 2, "Device and iPhone on the local network") and `relayUrl` is absent.
  */
 export interface ReadPairingCode {
   key: Uint8Array;
@@ -130,11 +145,11 @@ export interface ReadPairingCode {
   relayUrl?: string;
   /** True when the code named the relay itself (else the joiner's own relay was used). */
   carried: boolean;
-  /** The code's local network host (`http://host:port`), when it carries one. */
+  /** The host to use: the typed one, else the code's (`http://host:port`), when either exists. */
   lanUrl?: string;
 }
 
-export async function readPairingCode(code: string, ownRelayUrl: string | undefined): Promise<ReadPairingCode> {
+export async function readPairingCode(code: string, ownRelayUrl: string | undefined, hostUrl?: string): Promise<ReadPairingCode> {
   let payload;
   try {
     payload = await decodePairing(code);
@@ -142,15 +157,22 @@ export async function readPairingCode(code: string, ownRelayUrl: string | undefi
     if (e instanceof PairingError) throw new JoinCodeError(e.reason, e.message);
     throw e;
   }
-  // A code that names only a local network host (an iPhone's) means "no relay": the relay the app
-  // offers by itself is not this device's choice.
-  const own = payload.lan !== undefined && ownRelayUrl !== undefined && sameUrl(ownRelayUrl, DEFAULT_RELAY_URL) ? undefined : ownRelayUrl;
-  const chosen = payload.relayUrl ?? own;
-  if (!chosen && payload.lan === undefined) throw new JoinCodeError('no-relay', 'This code does not name a relay and this device has none configured');
+  // A code that names only a local network host (an iPhone's), or a host the person typed, means "no
+  // relay": the relay the app offers by itself is not this device's choice.
+  const hosted = payload.lan !== undefined || hostUrl !== undefined;
+  const own = hosted && ownRelayUrl !== undefined && sameUrl(ownRelayUrl, DEFAULT_RELAY_URL) ? undefined : ownRelayUrl;
+  // With cloud sync off, a sync service the code names is never used: only a host can carry this join.
+  const off = cloudOffHere();
+  if (off && !hosted && payload.relayUrl !== undefined) {
+    throw new JoinCodeError('cloud-off', 'Cloud sync is turned off in this copy, so this code cannot be used here. Use a code from a Mac that hosts, or type its address.');
+  }
+  const named = off ? undefined : payload.relayUrl;
+  const chosen = off ? undefined : (named ?? own);
+  if (!chosen && !hosted) throw new JoinCodeError('no-relay', 'This code does not name a relay and this device has none configured');
   let lanUrl: string | undefined;
-  if (payload.lan !== undefined) {
+  if (hosted) {
     try {
-      lanUrl = validateLanUrl(`http://${payload.lan}`);
+      lanUrl = validateLanUrl(hostUrl ?? `http://${payload.lan}`);
     } catch (e) {
       if (e instanceof RelayUrlError) throw new JoinCodeError('bad-lan', e.message);
       throw e;
@@ -158,7 +180,7 @@ export async function readPairingCode(code: string, ownRelayUrl: string | undefi
   }
   try {
     return {
-      key: payload.key, carried: payload.relayUrl !== undefined,
+      key: payload.key, carried: named !== undefined,
       ...(chosen ? { relayUrl: validateRelayUrl(chosen) } : {}),
       ...(lanUrl ? { lanUrl } : {}),
     };

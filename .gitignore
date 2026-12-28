@@ -75,3 +75,6 @@ backups/
 public/sw.js
 public/sw.js.map
 public/swe-worker-*.js
+
+# report settings on their way to a remote Mac build (desktop/scripts/release.sh)
+.report-handoff.*

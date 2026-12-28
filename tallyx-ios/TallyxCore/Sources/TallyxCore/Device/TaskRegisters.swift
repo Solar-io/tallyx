@@ -27,6 +27,10 @@ public enum TallyxSchema {
     ])
 
     public static func tagRegister(_ tagId: String) -> Key { Key(tagPrefix + tagId) }
+
+    /// The `updatedAt` a task record was created with, where that is not the time of creating it (a restore):
+    /// how old its values are, however the task is edited later. The web's src/lib/devsync/asOf.ts.
+    public static let asOf: Key = "asOf"
 }
 
 /// A row as JSON: the shape the web's `registersToRow` + `normalize` produce, minus `rev` and `userId`.

@@ -1,4 +1,4 @@
-import { addDays, differenceInCalendarDays, parseISO } from 'date-fns';
+import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns';
 import type { RecurrencePattern } from '@/types';
 import { calculateNextDueDate } from '@/lib/recurrence';
 import { base32, sha256 } from './sha256';
@@ -154,9 +154,9 @@ export function decideSuccessor<T extends SuccessorSource>(
 
 /**
  * Has the user left the successor exactly as the spawn made it? (Same content test the server's
- * retraction uses: copied fields unchanged, no tags, nothing attached.)
+ * retraction uses: copied fields and tags unchanged, nothing attached.)
  */
-export function isPristineSuccessor(before: SuccessorSource, successor: SuccessorSource, hasTagsOrAttachments: boolean): boolean {
+export function isPristineSuccessor(before: SuccessorSource, successor: SuccessorSource, tagsChangedOrAttached: boolean): boolean {
   return successor.title === before.title
     && successor.categoryId === before.categoryId
     && successor.parentTaskId === before.parentTaskId
@@ -167,5 +167,120 @@ export function isPristineSuccessor(before: SuccessorSource, successor: Successo
     && successor.isImportant === before.isImportant
     && JSON.stringify(successor.notes ?? null) === JSON.stringify(before.notes ?? null)
     && hasCarriedReminder(before, successor)
-    && !hasTagsOrAttachments;
+    && !tagsChangedOrAttached;
+}
+
+/** A task under a repeating one, as it stands on the finished copy. */
+export interface SubtaskSource {
+  id: string;
+  parentTaskId: string | null;
+  title: string;
+  notes: unknown;
+  categoryId: string | null;
+  dueDate: string | null;
+  dueTime: string | null;
+  reminderAt?: string | Date | null;
+  duration: number | null;
+  priority: string | null;
+  difficulty: string | null;
+  isImportant: boolean;
+  isCompleted: boolean;
+  isArchived: boolean;
+  recurrence: unknown;
+  seriesId: string | null;
+  sortOrder: number;
+}
+
+export interface CarriedSubtask<T extends SubtaskSource> {
+  source: T;
+  id: string;
+  parentTaskId: string;
+  dueDate: string | null;
+  reminderAt: Date | null;
+}
+
+/**
+ * The subtasks the next copy gets: every one under the finished copy, at any depth, parents
+ * first. Dates and reminders move by as many days as the task itself did. The id follows from the
+ * new parent and the source, so two devices completing the same task make the same rows. Of a
+ * repeating subtask's copies only the latest is carried. Nothing here depends on what is ticked,
+ * so the same answer comes back after the completion (retraction needs that).
+ */
+export function carriedSubtasks<T extends SubtaskSource>(
+  before: { id: string; dueDate: string | null },
+  rows: T[],
+  nextDueDate: string,
+  completedAt: Date,
+  successorParentId: string,
+): CarriedSubtask<T>[] {
+  const days = differenceInCalendarDays(parseISO(nextDueDate), before.dueDate ? parseISO(before.dueDate) : completedAt);
+  const out: CarriedSubtask<T>[] = [];
+  const queue: Array<[string, string]> = [[before.id, successorParentId]];
+  const seen = new Set([before.id]);
+  for (let n = 0; n < queue.length; n++) {
+    const [from, to] = queue[n];
+    const series = new Set<string>();
+    const latestFirst = rows
+      .filter((r) => r.parentTaskId === from && !r.isArchived && !seen.has(r.id))
+      .sort((a, b) => (b.dueDate ?? '').localeCompare(a.dueDate ?? '') || a.id.localeCompare(b.id));
+    const kept = latestFirst.filter((r) => {
+      if (!r.seriesId) return true;
+      if (series.has(r.seriesId)) return false;
+      series.add(r.seriesId);
+      return true;
+    });
+    for (const source of kept.sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id))) {
+      const id = successorId(to, source.id);
+      const reminder = source.reminderAt ? new Date(source.reminderAt) : null;
+      out.push({
+        source,
+        id,
+        parentTaskId: to,
+        dueDate: source.dueDate ? format(addDays(parseISO(source.dueDate), days), 'yyyy-MM-dd') : null,
+        reminderAt: reminder ? addDays(reminder, days) : null,
+      });
+      seen.add(source.id);
+      queue.push([source.id, id]);
+    }
+  }
+  return out;
+}
+
+/**
+ * Are the subtasks under the successor exactly the ones the spawn made, none ticked or edited?
+ * `tagsChanged` compares a copy's tags (and, on the server, attachments) with its source's.
+ */
+export function areCarriedSubtasksPristine<T extends SubtaskSource>(
+  carried: CarriedSubtask<T>[],
+  actual: T[],
+  tagsChanged: (source: T, copy: T) => boolean,
+): boolean {
+  if (actual.length !== carried.length) return false;
+  const second = (v: string | Date | null | undefined) => (v ? Math.floor(new Date(v).getTime() / 1000) : null);
+  return carried.every((c) => {
+    const copy = actual.find((r) => r.id === c.id);
+    const s = c.source;
+    return !!copy && !copy.isCompleted && !copy.isArchived
+      && copy.parentTaskId === c.parentTaskId
+      && copy.title === s.title
+      && copy.categoryId === s.categoryId
+      && copy.dueDate === c.dueDate
+      && copy.dueTime === s.dueTime
+      && second(copy.reminderAt) === second(c.reminderAt)
+      && copy.duration === s.duration
+      && copy.priority === s.priority
+      && copy.difficulty === s.difficulty
+      && copy.isImportant === s.isImportant
+      && JSON.stringify(copy.notes ?? null) === JSON.stringify(s.notes ?? null)
+      && !tagsChanged(s, copy);
+  });
+}
+
+/** Was this subtask ticked by the completion of its parent (same instant), so undoing it reopens it? */
+export function completedWith(
+  subtask: { isCompleted: boolean; completedAt?: string | Date | null },
+  parentCompletedAt: string | Date | null | undefined,
+): boolean {
+  if (!subtask.isCompleted || !subtask.completedAt || !parentCompletedAt) return false;
+  return new Date(subtask.completedAt).getTime() === new Date(parentCompletedAt).getTime();
 }

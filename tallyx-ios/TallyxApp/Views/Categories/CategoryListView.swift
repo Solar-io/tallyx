@@ -4,11 +4,15 @@ import TallyxCore
 
 struct CategoryListView: View {
     @Environment(\.libraryWriter) private var writer
+    @EnvironmentObject private var session: LibrarySession
     @Environment(\.inkAccent) private var accent
     @EnvironmentObject var syncManager: SyncManager
-    @Query(sort: \CategoryEntity.sortOrder) private var categories: [CategoryEntity]
+    @Query(sort: [SortDescriptor(\CategoryEntity.sortOrder), SortDescriptor(\CategoryEntity.id)])
+    private var categories: [CategoryEntity]
 
     @State private var showingAddCategory = false
+    /// Swiped, waiting for a yes: deleting a list has no Undo.
+    @State private var deleting: [(id: String, name: String)] = []
 
     var body: some View {
         NavigationStack {
@@ -35,7 +39,7 @@ struct CategoryListView: View {
                         }
                         .listRowBackground(InkColor.cardSurface)
                     }
-                    .onDelete(perform: deleteCategories)
+                    .onDelete { offsets in deleting = offsets.map { (categories[$0].id, categories[$0].name) } }
                 }
             }
             .scrollContentBackground(.hidden)
@@ -63,14 +67,19 @@ struct CategoryListView: View {
             .sheet(isPresented: $showingAddCategory) {
                 AddCategoryView()
             }
+            .alert("Delete \u{201C}\(deleting.first?.name ?? "")\u{201D}?", isPresented: Binding(get: { !deleting.isEmpty }, set: { if !$0 { deleting = [] } })) {
+                Button("Cancel", role: .cancel) {}
+                Button("Delete list", role: .destructive) { deleteCategories(deleting.map(\.id)) }
+            } message: {
+                Text("Its tasks are kept, without a list. This cannot be undone.")
+            }
         }
     }
 
-    private func deleteCategories(at offsets: IndexSet) {
-        let ids = offsets.map { categories[$0].id }
+    private func deleteCategories(_ ids: [String]) {
         Task {
             for id in ids {
-                try? await writer.deleteCategory(id: id)
+                await session.attempt("delete the list") { try await writer.deleteCategory(id: id) }
             }
         }
     }
@@ -114,6 +123,7 @@ struct CategoryRowView: View {
 struct AddCategoryView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.libraryWriter) private var writer
+    @EnvironmentObject private var session: LibrarySession
     @Environment(\.inkAccent) private var accent
 
     @State private var name = ""
@@ -184,7 +194,7 @@ struct AddCategoryView: View {
     private func createCategory() {
         let draft = CategoryDraft(name: name, color: selectedColor)
         dismiss()
-        Task { _ = try? await writer.createCategory(draft) }
+        Task { await session.attempt("create the list \u{201C}\(draft.name)\u{201D}") { _ = try await writer.createCategory(draft) } }
     }
 }
 
@@ -195,8 +205,7 @@ struct CategoryDetailView: View {
     @Bindable var category: CategoryEntity
 
     var activeTasks: [TaskEntity] {
-        category.tasks.liveTasks().filter { !$0.isCompleted && !$0.isArchived }
-            .sorted { $0.sortOrder < $1.sortOrder }
+        TaskOrder.sorted(category.tasks.liveTasks().filter { !$0.isCompleted && !$0.isArchived })
     }
 
     var body: some View {

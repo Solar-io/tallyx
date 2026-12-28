@@ -1,12 +1,8 @@
 import XCTest
+import TallyxCore
 @testable import Tallyx
 
-/// Contract tests for `AddTaskIntent.resolveTitle` — the Siri/Shortcuts capture path.
-/// Siri fills `taskTitle` either from the requestValueDialog answer or from a
-/// Shortcuts dictation step, so the resolver must handle raw spoken lines: plain
-/// text, trailing date keywords, and a possible leading "remind me to" that dictation
-/// may include. Due-today defaulting is the caller's job (verified by construction
-/// in `perform`); these tests pin the pure half.
+/// The Siri/Shortcuts capture path: spoken words are read as quick add reads typed ones.
 final class AddTaskIntentTests: XCTestCase {
 
     private var cal: Calendar = {
@@ -15,60 +11,37 @@ final class AddTaskIntentTests: XCTestCase {
         return c
     }()
 
-    private func date(_ y: Int, _ m: Int, _ d: Int) -> Date {
-        var comps = DateComponents()
-        comps.year = y; comps.month = m; comps.day = d; comps.hour = 12
-        return cal.date(from: comps)!
+    /// Monday 29 June 2026, noon.
+    private var now: Date { cal.date(from: DateComponents(year: 2026, month: 6, day: 29, hour: 12))! }
+
+    private func resolve(_ raw: String) -> TaskDraft {
+        AddTaskIntent.resolve(raw, now: now, calendar: cal)
     }
 
-    // MARK: - plain capture (no date)
+    private func day(_ y: Int, _ m: Int, _ d: Int) -> Date {
+        cal.date(from: DateComponents(year: y, month: m, day: d))!
+    }
 
-    func testPlainTitleNoDate() {
-        let r = AddTaskIntent.resolveTitle("buy milk")
+    func testPlainTitleIsDueToday() {
+        let r = resolve("buy milk")
         XCTAssertEqual(r.title, "buy milk")
-        XCTAssertNil(r.due)
+        XCTAssertEqual(r.dueDate, day(2026, 6, 29))
     }
 
-    // MARK: - trailing date keyword
-
-    func testTomorrowKeywordParsedAndStripped() {
-        // resolveTitle uses the live clock (as Siri will); assert relative day.
-        let r = AddTaskIntent.resolveTitle("buy milk tomorrow")
-        XCTAssertEqual(r.title, "buy milk")
-        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
-        XCTAssertEqual(r.due.map { Calendar.current.startOfDay(for: $0) },
-                       Calendar.current.startOfDay(for: tomorrow))
+    func testSpokenDateAndTime() {
+        let r = resolve("remind me to call mom friday 5pm")
+        XCTAssertEqual(r.title, "call mom")
+        XCTAssertEqual(r.dueDate, day(2026, 7, 3))
+        XCTAssertEqual(r.reminderAt, cal.date(from: DateComponents(year: 2026, month: 7, day: 3, hour: 17)))
     }
 
-    func testWeekdayKeywordFromSiriAnswer() {
-        // 2026-06-29 is a Monday; next Friday strictly after = 2026-07-03.
-        let r = AddTaskIntent.resolveTitle("pay rent friday")
-        XCTAssertEqual(r.title, "pay rent")
-        // (detect uses Date() internally for weekday math; assert title shape only,
-        // the date path is pinned by QuickAddDateParserTests)
-        XCTAssertNotNil(r.due)
+    func testSpokenTag() {
+        XCTAssertEqual(AddTaskIntent.resolve("mow #green", tags: [(id: "g", name: "green")]).tagIds, ["g"])
     }
 
-    // MARK: - dictation including the capture phrase
-
-    func testDictatedRemindMeToIsStripped() {
-        // A Shortcuts dictation step may capture "remind me to buy milk tomorrow".
-        let r = AddTaskIntent.resolveTitle("remind me to buy milk tomorrow")
-        XCTAssertEqual(r.title, "buy milk")
-        XCTAssertNotNil(r.due)
-    }
-
-    func testDayOfMonthPhrase() {
-        let r = AddTaskIntent.resolveTitle("pay rent on the 1st")
-        XCTAssertEqual(r.title, "pay rent")
-        XCTAssertNotNil(r.due)
-    }
-
-    // MARK: - degenerate input
-
-    func testEmptyAfterStrippingYieldsEmptyTitle() {
-        let r = AddTaskIntent.resolveTitle("   ")
-        XCTAssertEqual(r.title, "")
-        XCTAssertNil(r.due)
+    func testSpokenRepeat() {
+        let r = resolve("water plants every monday")
+        XCTAssertEqual(r.title, "water plants")
+        XCTAssertEqual(r.recurrence?.weekDays, [1])
     }
 }
